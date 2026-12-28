@@ -149,7 +149,7 @@ import ir.sarvak.app.ui.components.collapseTitle
 import ir.sarvak.app.ui.components.resolveCategoryColor
 import ir.sarvak.app.ui.components.resolveCategoryLabel
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 import ir.sarvak.app.util.MediaUtils
 import ir.sarvak.app.util.PersonLock
 import ir.sarvak.app.util.isLocked
@@ -446,7 +446,7 @@ fun ContactsScreen(
                                 ) {
                                     Text(
                                         text = if (editingCategories) "انجام شد" else "ویرایش",
-                                        fontFamily = Vazirmatn,
+                                        fontFamily = AppFont,
                                         fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                         fontWeight = FontWeight.Medium,
                                         color = if (editingCategories) extra.noteText else MaterialTheme.colorScheme.onSurface
@@ -484,7 +484,7 @@ fun ContactsScreen(
                                 item(key = "search_hdr") {
                                     Text(
                                         text = "نتایج جستجو (${PersianDate.toPersianDigits(hubSearchResults.size.toString())})",
-                                        fontFamily = Vazirmatn,
+                                        fontFamily = AppFont,
                                         fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                         fontWeight = FontWeight.SemiBold,
                                         color = extra.mutedText,
@@ -704,7 +704,7 @@ fun ContactsScreen(
                         }
                         if (selecting || currentPage != ContactSubPage.All) Text(
                             text = if (selecting) "روی هر نفر بزنید تا انتخاب شود" else "${PersianDate.toPersianDigits(pageFiltered.size.toString())} ${currentPage.subtitleSuffix}",
-                            fontFamily = Vazirmatn,
+                            fontFamily = AppFont,
                             fontSize = TypeSize.callout, lineHeight = TypeLine.callout,
                             color = extra.mutedText,
                             modifier = Modifier.padding(top = 2.dp)
@@ -854,7 +854,7 @@ fun ContactsScreen(
                         ContactAvatar(name = target.contact.name, colorIndex = target.contact.avatarColor, size = 34.dp, photoUri = target.contact.avatarUri)
                         Text(
                             text = target.contact.name,
-                            fontFamily = Vazirmatn,
+                            fontFamily = AppFont,
                             fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                             fontWeight = FontWeight.SemiBold,
                             color = monoInk,
@@ -904,7 +904,7 @@ fun ContactsScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Icon(NotesGlyphs.Trash, contentDescription = null, tint = extra.red, modifier = Modifier.size(19.dp))
-                        Text("حذف", fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.red)
+                        Text("حذف", fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.red)
                     }
                 }
             }
@@ -918,7 +918,7 @@ fun ContactsScreen(
                 Column(modifier = Modifier.padding(vertical = 6.dp)) {
                     Text(
                         text = cat.title,
-                        fontFamily = Vazirmatn,
+                        fontFamily = AppFont,
                         fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                         fontWeight = FontWeight.SemiBold,
                         color = monoInk,
@@ -948,7 +948,7 @@ fun ContactsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("حذف دسته", fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.red)
+                                Text("حذف دسته", fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.red)
                                 Icon(NotesGlyphs.Trash, contentDescription = null, tint = extra.red, modifier = Modifier.size(19.dp))
                             }
                         }
@@ -1047,7 +1047,7 @@ fun AppleGlassSearchBar(
                 if (query.isEmpty()) {
                     Text(
                         text = placeholder,
-                        fontFamily = Vazirmatn,
+                        fontFamily = AppFont,
                         fontSize = TypeSize.body, lineHeight = TypeLine.body,
                         fontWeight = FontWeight.Normal,
                         color = extra.mutedText,
@@ -1098,7 +1098,7 @@ private fun ContactsEmptyCard(message: String) {
         shape = RoundedCornerShape(22.dp),
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
     ) {
-        Text(message, fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, modifier = Modifier.padding(24.dp))
+        Text(message, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, modifier = Modifier.padding(24.dp))
     }
 }
 
@@ -1113,7 +1113,7 @@ private fun ContactsMenuRow(label: String, icon: ImageVector, tint: Color, onCli
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
-        Text(label, fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -1214,22 +1214,22 @@ private fun AppleContactListRow(
         Column(modifier = Modifier.weight(1f)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text(c.name, fontFamily = Vazirmatn, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(c.name, fontFamily = AppFont, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     PersonMarks(c)
                 }
-                if (last != null) Text(PersianDate.formatShortDate(last.createdAt), fontFamily = Vazirmatn, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
+                if (last != null) Text(PersianDate.formatShortDate(last.createdAt), fontFamily = AppFont, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
             }
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    preview, fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    preview, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
                     modifier = Modifier.weight(1f)
                 )
                 if (c.category.isNotBlank()) {
                     val lbl = resolveCategoryLabel(c.category, customCategories)
                     if (lbl.isNotBlank()) {
-                        Text(lbl, fontFamily = Vazirmatn, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
+                        Text(lbl, fontFamily = AppFont, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
                     }
                 }
             }
@@ -1258,11 +1258,11 @@ private fun AppleGalleryCard(summary: ContactSummary, onClick: () -> Unit, modif
                     else PersonMarks(c)
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(preview, fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.bodyText, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Text(preview, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.bodyText, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(c.name, fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (last != null) PersianDate.formatShortDate(last.createdAt) else "", fontFamily = Vazirmatn, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText, style = MaterialTheme.typography.labelSmall.copy(textDirection = if (last == null && c.phone.isNotBlank()) TextDirection.Ltr else TextDirection.Rtl), maxLines = 1)
+        Text(c.name, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (last != null) PersianDate.formatShortDate(last.createdAt) else "", fontFamily = AppFont, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText, style = MaterialTheme.typography.labelSmall.copy(textDirection = if (last == null && c.phone.isNotBlank()) TextDirection.Ltr else TextDirection.Rtl), maxLines = 1)
     }
 }

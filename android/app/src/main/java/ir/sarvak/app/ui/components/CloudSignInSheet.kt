@@ -43,7 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 
 /**
  * شیت ورود و همگام‌سازی ابری دقیقاً مطابق اسکرین‌شات ۵ (iOS 26 Modal Sheet)
@@ -98,7 +98,7 @@ fun CloudSignInSheet(
                 }
                 Text(
                     text = if (isLoggedIn) "همگام‌سازی ابری" else "ورود به فضای ابری",
-                    fontFamily = Vazirmatn,
+                    fontFamily = AppFont,
                     fontSize = TypeSize.subheading, lineHeight = TypeLine.subheading,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -163,7 +163,7 @@ fun CloudSignInSheet(
             ) {
                 Text(
                     text = if (isLoggedIn) "مدیریت و همگام‌سازی الان" else "ادامه با Supabase رایگان",
-                    fontFamily = Vazirmatn,
+                    fontFamily = AppFont,
                     fontSize = TypeSize.callout, lineHeight = TypeLine.callout,
                     fontWeight = FontWeight.Bold
                 )
@@ -174,7 +174,7 @@ fun CloudSignInSheet(
             TextButton(onClick = onUsePhpHost) {
                 Text(
                     text = "اتصال به هاست اشتراکی ایران (PHP)",
-                    fontFamily = Vazirmatn,
+                    fontFamily = AppFont,
                     fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                     color = Color(0xFF007AFF)
                 )
@@ -182,7 +182,7 @@ fun CloudSignInSheet(
 
             Text(
                 text = "هر زمان مایل باشید می‌توانید بدون پاک‌شدن داده‌ها به هاست شخصی خود منتقل شوید.",
-                fontFamily = Vazirmatn,
+                fontFamily = AppFont,
                 fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
                 color = extra.mutedText,
                 textAlign = TextAlign.Center,
@@ -224,7 +224,7 @@ private fun CloudFeatureRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontFamily = Vazirmatn,
+                fontFamily = AppFont,
                 fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -232,7 +232,7 @@ private fun CloudFeatureRow(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                fontFamily = Vazirmatn,
+                fontFamily = AppFont,
                 fontSize = TypeSize.footnote,
                 lineHeight = TypeLine.footnote,
                 color = extra.mutedText

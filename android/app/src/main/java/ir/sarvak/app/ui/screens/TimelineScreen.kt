@@ -175,7 +175,7 @@ import ir.sarvak.app.ui.components.iosPressScale
 import ir.sarvak.app.ui.components.priorityColor
 import ir.sarvak.app.ui.theme.IosPopSpring
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 import ir.sarvak.app.ui.theme.colorFor
 import ir.sarvak.app.util.ActionSubtaskCodec
 import ir.sarvak.app.util.BalanceCalculator
@@ -511,7 +511,7 @@ fun TimelineScreen(
                         Column(Modifier.fillMaxWidth().iosPressScale { if (f == null) more = true else filter = f },
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(Modifier.height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(f?.label ?: if (active) filter.label else "بیشتر", fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
+                                Text(f?.label ?: if (active) filter.label else "بیشتر", fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, color = ink, maxLines = 1)
                                 if (f == null) Icon(Icons.Rounded.ExpandMore, null, Modifier.size(16.dp), tint = ink)
                             }
@@ -826,7 +826,7 @@ private fun ComposerActionChip(label: String, icon: ImageVector, fg: Color, bg: 
     ) {
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(13.5.dp))
         Spacer(Modifier.width(3.dp))
-        Text(label, fontFamily = Vazirmatn, fontSize = TypeSize.caption2, lineHeight = TypeLine.caption2, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, overflow = TextOverflow.Clip)
+        Text(label, fontFamily = AppFont, fontSize = TypeSize.caption2, lineHeight = TypeLine.caption2, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, overflow = TextOverflow.Clip)
     }
 }
 
@@ -898,7 +898,7 @@ private fun ContactStatChip(label: String, icon: ImageVector, bg: Color, fg: Col
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(icon, contentDescription = null, tint = if (active) Color.White else fg, modifier = Modifier.size(13.dp))
-        Text(label, fontFamily = Vazirmatn, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, fontWeight = FontWeight.SemiBold, color = if (active) Color.White else fg)
+        Text(label, fontFamily = AppFont, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, fontWeight = FontWeight.SemiBold, color = if (active) Color.White else fg)
     }
 }
 
@@ -913,7 +913,7 @@ private fun ComposerCircleBtn(icon: ImageVector, desc: String, tint: Color, onCl
 @Composable
 private fun TimelineContextRow(label: String, icon: ImageVector, iconTint: Color = MaterialTheme.colorScheme.onSurface, textColor: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth().iosPressClickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = textColor)
+        Text(label, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = textColor)
         Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(19.dp))
     }
 }

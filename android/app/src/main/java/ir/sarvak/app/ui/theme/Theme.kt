@@ -31,11 +31,11 @@ import ir.sarvak.app.R
 import ir.sarvak.app.data.model.EntryType
 import ir.sarvak.app.data.model.ThemeMode
 
-val Vazirmatn = FontFamily(
-    Font(R.font.vazirmatn_regular, FontWeight.Normal),
-    Font(R.font.vazirmatn_medium, FontWeight.Medium),
-    Font(R.font.vazirmatn_semibold, FontWeight.SemiBold),
-    Font(R.font.vazirmatn_bold, FontWeight.Bold)
+val AppFont = FontFamily(
+    Font(R.font.estedad_regular, FontWeight.Normal),
+    Font(R.font.estedad_medium, FontWeight.Medium),
+    Font(R.font.estedad_semibold, FontWeight.SemiBold),
+    Font(R.font.estedad_bold, FontWeight.Bold)
 )
 
 // فیزیک فنری دقیق iOS Cupertino (mass: 1, stiffness: 360, damping: 32 ≈ dampingRatio 0.85)
@@ -183,17 +183,17 @@ private val IosLineHeightStyle = LineHeightStyle(
 )
 
 private val SarvakTypography = Typography(
-    displaySmall = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Bold, fontSize = TypeSize.largeTitle, lineHeight = TypeLine.largeTitle, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    headlineSmall = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Bold, fontSize = TypeSize.noteTitle, lineHeight = TypeLine.noteTitle, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    titleLarge = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    titleMedium = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.body, lineHeight = TypeLine.body, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    titleSmall = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    bodyLarge = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = TypeSize.body, lineHeight = TypeLine.body, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    bodyMedium = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    bodySmall = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    labelLarge = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Medium, fontSize = TypeSize.secondary, lineHeight = TypeLine.toolbar, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    labelMedium = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Medium, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    labelSmall = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle)
+    displaySmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Bold, fontSize = TypeSize.largeTitle, lineHeight = TypeLine.largeTitle, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    headlineSmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Bold, fontSize = TypeSize.noteTitle, lineHeight = TypeLine.noteTitle, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    titleLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    titleMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.body, lineHeight = TypeLine.body, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    titleSmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    bodyLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = TypeSize.body, lineHeight = TypeLine.body, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    bodyMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    bodySmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    labelLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = TypeSize.secondary, lineHeight = TypeLine.toolbar, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    labelMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    labelSmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle)
 )
 
 val AvatarPalette = listOf(

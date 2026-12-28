@@ -219,7 +219,7 @@ fun AppleSmartFolderCard(
                 }
                 Text(
                     text = PersianDate.toPersianDigits(count.toString()),
-                    fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
+                    fontFamily = ir.sarvak.app.ui.theme.AppFont,
                     fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -228,7 +228,7 @@ fun AppleSmartFolderCard(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = title,
-                fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
+                fontFamily = ir.sarvak.app.ui.theme.AppFont,
                 fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isDark) Color(0xFFEBEBF5).copy(alpha = 0.78f) else Color(0xFF5C5C60),
@@ -250,7 +250,7 @@ fun TypePill(type: EntryType) {
         Text(
             text = type.label,
             color = fg,
-            fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
+            fontFamily = ir.sarvak.app.ui.theme.AppFont,
             fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -264,7 +264,7 @@ fun SmallBadge(text: String, bg: Color, fg: Color) {
         Text(
             text = text,
             color = fg,
-            fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
+            fontFamily = ir.sarvak.app.ui.theme.AppFont,
             fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
@@ -554,7 +554,7 @@ fun PermissionSettingsDialog(
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
                 Text(
                     text = title,
-                    fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
+                    fontFamily = ir.sarvak.app.ui.theme.AppFont,
                     fontSize = TypeSize.callout, lineHeight = TypeLine.callout,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -562,7 +562,7 @@ fun PermissionSettingsDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = message,
-                    fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
+                    fontFamily = ir.sarvak.app.ui.theme.AppFont,
                     fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                     color = extra.mutedText
                 )
@@ -575,16 +575,16 @@ fun PermissionSettingsDialog(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("باز کردن تنظیمات", fontFamily = ir.sarvak.app.ui.theme.Vazirmatn, fontWeight = FontWeight.SemiBold)
+                    Text("باز کردن تنظیمات", fontFamily = ir.sarvak.app.ui.theme.AppFont, fontWeight = FontWeight.SemiBold)
                 }
                 if (fallbackLabel != null && onFallback != null) {
                     Spacer(Modifier.height(6.dp))
                     TextButton(onClick = onFallback, modifier = Modifier.fillMaxWidth()) {
-                        Text(fallbackLabel, fontFamily = ir.sarvak.app.ui.theme.Vazirmatn, color = extra.action)
+                        Text(fallbackLabel, fontFamily = ir.sarvak.app.ui.theme.AppFont, color = extra.action)
                     }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("انصراف", fontFamily = ir.sarvak.app.ui.theme.Vazirmatn, color = extra.mutedText)
+                    Text("انصراف", fontFamily = ir.sarvak.app.ui.theme.AppFont, color = extra.mutedText)
                 }
             }
         }

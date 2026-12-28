@@ -70,7 +70,7 @@ import androidx.compose.ui.util.lerp
 import ir.sarvak.app.data.model.EntryEntity
 import ir.sarvak.app.data.model.NoteWithMeta
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 import ir.sarvak.app.util.Ink
 import ir.sarvak.app.util.MediaUtils
 import ir.sarvak.app.util.hidden
@@ -252,7 +252,7 @@ private fun NotePeekContent(e: EntryEntity) {
                         Text(
                             b.text,
                             style = TextStyle(
-                                fontFamily = Vazirmatn, fontSize = size.sp, lineHeight = (size * 1.5f).sp,
+                                fontFamily = AppFont, fontSize = size.sp, lineHeight = (size * 1.5f).sp,
                                 fontWeight = if (size > 17) FontWeight.Bold else FontWeight.Normal, color = extra.bodyText,
                                 textDirection = if (rtl) TextDirection.Rtl else TextDirection.Ltr,
                                 textAlign = if (rtl) TextAlign.Right else TextAlign.Left

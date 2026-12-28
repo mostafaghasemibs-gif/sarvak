@@ -187,7 +187,7 @@ import ir.sarvak.app.ui.components.iosPressClickable
 import ir.sarvak.app.ui.components.iosPressScale
 import ir.sarvak.app.ui.components.noteTintColor
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 import ir.sarvak.app.util.InlineStyleKind
 import ir.sarvak.app.util.MathEvaluator
 import ir.sarvak.app.ui.components.InkPad
@@ -999,7 +999,7 @@ fun NoteEditorScreen(
                                 RichBlockType.NUMBERED -> {
                                     Text(
                                         text = "${PersianDate.toPersianDigits(displayNumber.toString())}.",
-                                        fontFamily = Vazirmatn,
+                                        fontFamily = AppFont,
                                         fontSize = TypeSize.body * scale, lineHeight = TypeLine.body * scale,
                                         fontWeight = FontWeight.Normal,
                                         color = extra.bodyText,
@@ -1130,7 +1130,7 @@ fun NoteEditorScreen(
                                 ) {
                                     Text(
                                         text = "درج نتیجه: ${mathSuggestion.resultFormatted}",
-                                        fontFamily = Vazirmatn,
+                                        fontFamily = AppFont,
                                         fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                                         fontWeight = FontWeight.SemiBold,
                                         color = accentYellow,
@@ -1623,7 +1623,7 @@ private fun SlidingStyleSegmentedBar(
                 ) {
                     Text(
                         text = label,
-                        fontFamily = Vazirmatn,
+                        fontFamily = AppFont,
                         fontSize = fontSpec.first,
                         fontWeight = fontSpec.second,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -1709,7 +1709,7 @@ private fun ToolbarTextGlyphBtn(
     ) {
         Text(
             text = text,
-            fontFamily = Vazirmatn,
+            fontFamily = AppFont,
             fontSize = fontSizeSp.sp,
             fontWeight = fontWeight,
             fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
@@ -1844,7 +1844,7 @@ private fun RichTableEditorBlock(
                                 onUpdate(block.copy(rows = newRows))
                             },
                             textStyle = TextStyle(
-                                fontFamily = Vazirmatn,
+                                fontFamily = AppFont,
                                 fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                 fontWeight = if (rIdx == 0) FontWeight.Bold else FontWeight.Normal,
                                 color = MaterialTheme.colorScheme.onSurface,

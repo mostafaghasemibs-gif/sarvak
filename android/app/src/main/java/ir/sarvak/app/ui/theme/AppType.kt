@@ -51,7 +51,7 @@ private val NoPadding = PlatformTextStyle(includeFontPadding = false)
 private val Centered = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.None)
 
 private fun style(size: TextUnit, line: TextUnit, weight: FontWeight) = TextStyle(
-    fontFamily = Vazirmatn, fontWeight = weight, fontSize = size, lineHeight = line,
+    fontFamily = AppFont, fontWeight = weight, fontSize = size, lineHeight = line,
     letterSpacing = 0.sp, platformStyle = NoPadding, lineHeightStyle = Centered,
     // مثل بقیه‌ی برنامه: چینش از چپ، جهت خواندن از خود متن
     textAlign = TextAlign.Left, textDirection = TextDirection.ContentOrRtl

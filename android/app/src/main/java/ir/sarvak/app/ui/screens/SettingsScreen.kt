@@ -105,7 +105,7 @@ import ir.sarvak.app.data.model.UserProfile
 import ir.sarvak.app.ui.components.LiquidGlassSurface
 import ir.sarvak.app.ui.components.iosPressClickable
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 import ir.sarvak.app.util.PersianDate
 
 @Composable
@@ -230,7 +230,7 @@ fun SettingsScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isLoggedIn && user.name.isNotBlank()) user.name else "حساب ابری Kin",
-                        fontFamily = Vazirmatn,
+                        fontFamily = AppFont,
                         fontSize = TypeSize.body, lineHeight = TypeLine.body,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -239,7 +239,7 @@ fun SettingsScreen(
                     )
                     Text(
                         text = if (isLoggedIn) user.email.ifBlank { "متصل به فضای ابری" } else "آفلاین روی گوشی · اتصال به کلود",
-                        fontFamily = Vazirmatn,
+                        fontFamily = AppFont,
                         fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                         color = extra.mutedText,
                         maxLines = 1,
@@ -339,15 +339,15 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HorizontalDivider(thickness = 0.5.dp, color = extra.hairline)
                     if (statusMessage != null) {
-                        Text(statusMessage, fontFamily = Vazirmatn, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText)
+                        Text(statusMessage, fontFamily = AppFont, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText)
                     }
 
                     if (isLoggedIn) {
                         if (lastSyncTime > 0) {
-                            Text("آخرین همگام‌سازی: ${PersianDate.formatDateTime(lastSyncTime)}", fontFamily = Vazirmatn, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
+                            Text("آخرین همگام‌سازی: ${PersianDate.formatDateTime(lastSyncTime)}", fontFamily = AppFont, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("همگام‌سازی خودکار", fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary)
+                            Text("همگام‌سازی خودکار", fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary)
                             Switch(checked = autoSync, onCheckedChange = onAutoSyncChange, colors = SwitchDefaults.colors(checkedTrackColor = extra.note))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -395,7 +395,7 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = provider.label,
-                                    fontFamily = Vazirmatn,
+                                    fontFamily = AppFont,
                                     fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (sel) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
@@ -519,7 +519,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Spacer(Modifier.width(44.dp))
-                    Text("حذف رمز قفل", fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.red)
+                    Text("حذف رمز قفل", fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.red)
                 }
             }
             IosSettingsDivider()
@@ -742,7 +742,7 @@ private fun IosSettingsRow(
         Spacer(Modifier.width(14.dp))
         Text(
             text = label,
-            fontFamily = Vazirmatn,
+            fontFamily = AppFont,
             fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
             fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurface,
@@ -753,7 +753,7 @@ private fun IosSettingsRow(
         if (value != null) {
             Text(
                 text = value,
-                fontFamily = Vazirmatn,
+                fontFamily = AppFont,
                 fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                 color = extra.mutedText,
                 maxLines = 1
@@ -791,7 +791,7 @@ private fun IosSettingsSwitchRow(
         Spacer(Modifier.width(14.dp))
         Text(
             text = label,
-            fontFamily = Vazirmatn,
+            fontFamily = AppFont,
             fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
@@ -811,7 +811,7 @@ private fun IosSettingsFootnote(text: String) {
     val extra = LocalSarvakColors.current
     Text(
         text = text,
-        fontFamily = Vazirmatn,
+        fontFamily = AppFont,
         fontSize = TypeSize.footnote,
         lineHeight = TypeLine.footnote,
         color = extra.mutedText,
