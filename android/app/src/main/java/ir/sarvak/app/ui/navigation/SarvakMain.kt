@@ -665,16 +665,17 @@ fun SarvakMain(
         }
     }
 
+    var micThen by remember { mutableStateOf<() -> Unit>({}) }
     val micPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchVoiceStartAsync()
+        if (granted) micThen()
         else if (isPermanentlyDenied(Manifest.permission.RECORD_AUDIO)) permDialogKind = "mic"
         else Toast.makeText(context, "برای ضبط صدا، مجوز میکروفون را تایید کنید.", Toast.LENGTH_SHORT).show()
     }
 
-    fun startVoice(forEditor: Boolean) {
-        voiceTargetIsEditor = forEditor
+    fun withMic(then: () -> Unit) {
+        micThen = then
         when {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> launchVoiceStartAsync()
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> then()
             isPermanentlyDenied(Manifest.permission.RECORD_AUDIO) -> permDialogKind = "mic"
             else -> {
                 repository.prefs.markPermissionRequested(Manifest.permission.RECORD_AUDIO)
@@ -682,6 +683,11 @@ fun SarvakMain(
                     .onFailure { permDialogKind = "mic" }
             }
         }
+    }
+
+    fun startVoice(forEditor: Boolean) {
+        voiceTargetIsEditor = forEditor
+        withMic(::launchVoiceStartAsync)
     }
 
     fun stopVoiceSave() {
@@ -1736,6 +1742,7 @@ fun SarvakMain(
                     autoSaveEnabled = autoSaveNotes,
                     isRecordingVoice = isRecordingVoice && voiceTargetIsEditor,
                     recordingSeconds = recordingSeconds,
+                    onNeedMic = ::withMic,
                     onBack = { requestClose() },
                     onNewNote = { createNewStandaloneNote(ed.folderUuid) },
                     onSave = { updated ->

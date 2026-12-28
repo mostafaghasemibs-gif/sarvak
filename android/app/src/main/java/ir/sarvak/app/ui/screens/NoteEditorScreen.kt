@@ -1,5 +1,9 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.speech.Dictation
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.rememberUpdatedState
 import ir.sarvak.app.ui.theme.AppSpacing
 import ir.sarvak.app.ui.theme.AppTypography
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -225,6 +229,7 @@ fun NoteEditorScreen(
     autoSaveEnabled: Boolean = true,
     isRecordingVoice: Boolean,
     recordingSeconds: Int,
+    onNeedMic: (then: () -> Unit) -> Unit = {},
     onBack: (updated: EntryEntity) -> Unit,
     onSave: (updated: EntryEntity) -> Unit,
     onNewNote: () -> Unit = {},
@@ -281,7 +286,12 @@ fun NoteEditorScreen(
         entry.title.isBlank() && entry.content.isBlank() && entry.mediaUuid == null && entry.richJson.isNullOrBlank()
     }
     var explicitEditing by remember(entry.uuid) { mutableStateOf(isBrandNewEntry) }
-    val isEditingMode = explicitEditing || imeVisible || isRecordingVoice
+    val dictation = remember { Dictation(context) }
+    var dictationSpot by remember(entry.uuid) { mutableStateOf<DictationSpot?>(null) }
+    // پس از پایان، «بازگردانی» کنار یادداشت می‌ماند تا نوشته‌ی اشتباه با یک لمس پاک شود
+    var justDictated by remember(entry.uuid) { mutableStateOf(false) }
+    val dictationView = remember { BringIntoViewRequester() }
+    val isEditingMode = explicitEditing || imeVisible || isRecordingVoice || dictationSpot != null
 
     // تاریخچه Undo / Redo
     val undoStack = remember(entry.uuid) { mutableStateListOf<List<RichBlock>>() }
@@ -372,7 +382,8 @@ fun NoteEditorScreen(
     }
 
     fun performUndo() {
-        if (undoStack.isEmpty()) return
+        if (undoStack.isEmpty() || dictationSpot != null) return
+        justDictated = false
         redoStack.add(blocks)
         blocks = undoStack.removeAt(undoStack.lastIndex)
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -380,7 +391,7 @@ fun NoteEditorScreen(
     }
 
     fun performRedo() {
-        if (redoStack.isEmpty()) return
+        if (redoStack.isEmpty() || dictationSpot != null) return
         undoStack.add(blocks)
         blocks = redoStack.removeAt(redoStack.lastIndex)
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -614,6 +625,92 @@ fun NoteEditorScreen(
         saveTick++
     }
 
+    // ---- نوشتن با صدا ----
+    fun writeDictated(text: String) {
+        val spot = dictationSpot ?: return
+        val idx = blocks.indexOfFirst { it.id == spot.block.id }
+        if (idx < 0) return
+        val lead = if (spot.before.isEmpty() || spot.before.last().isWhitespace() || text.isEmpty()) "" else " "
+        val trail = if (spot.after.isEmpty() || spot.after.first().isWhitespace() || text.isEmpty()) "" else " "
+        val head = spot.before + lead + text
+        blocks = blocks.toMutableList().apply { set(idx, RichDocumentEngine.applyTextEdit(spot.block, head + trail + spot.after, emptySet())) }
+        selectionMap = selectionMap + (spot.block.id to TextRange(head.length))
+        dictationSpot = spot.copy(text = text)
+        saveTick++
+    }
+
+    /** پایان نوبت. [keep] خالی یا نادرست یعنی یادداشت همان شود که پیش از حرف زدن بود. */
+    fun closeDictation(keep: Boolean) {
+        val spot = dictationSpot ?: return
+        dictation.drop()
+        dictationSpot = null
+        if (keep && spot.text.isNotBlank()) { pushUndoSnapshot(spot.original); justDictated = true }
+        else if (blocks !== spot.original) { blocks = spot.original; saveTick++ }
+    }
+
+    fun startDictation() {
+        if (dictationSpot != null || isRecordingVoice) return
+        val original = blocks
+        val writing = explicitEditing && blocks.any { it.id == focusedBlockId }
+        val list = blocks.toMutableList()
+        var idx = if (writing) focusedBlockIndex() else list.lastIndex
+        val cur = list[idx]
+        // وسط متن: همان‌جای مکان‌نما. روی عنوان، جدول یا نقاشی، و هنگام خواندن: پاراگراف تازه، تا عنوان با متن بلند پر نشود
+        val here = !cur.type.isObject && cur.type != RichBlockType.TITLE && (writing || cur.text.isEmpty())
+        if (!here) {
+            while (list.getOrNull(idx + 1)?.isOverlay == true) idx++
+            idx++
+            val next = list.getOrNull(idx)
+            if (next == null || next.type != RichBlockType.BODY || next.text.isNotEmpty()) list.add(idx, RichBlock(type = RichBlockType.BODY, text = ""))
+        }
+        val block = list[idx]
+        val sel = if (here) selectionMap[block.id] ?: TextRange(block.text.length) else TextRange(0)
+        blocks = list
+        dictationSpot = DictationSpot(block, block.text.take(sel.min), block.text.drop(sel.max), original)
+        focusedBlockId = block.id
+        showStyleBar = false
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        dictation.start(::writeDictated) { problem ->
+            val heard = dictationSpot?.text?.isNotBlank() == true
+            closeDictation(keep = true)
+            val message = when {
+                problem == Dictation.Problem.MIC -> "میکروفون در دسترس نیست. شاید برنامه‌ی دیگری از آن استفاده می‌کند."
+                problem == Dictation.Problem.ENGINE -> "نوشتن با صدا روی این گوشی کار نکرد."
+                !heard -> "صدایی شنیده نشد."
+                else -> null
+            }
+            if (message != null) android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val saveLatest by rememberUpdatedState { onSave(buildCurrentEntry()) }
+    LaunchedEffect(dictationSpot?.text) {
+        val height = dictationSpot?.let { spots[it.block.id] }?.let { (top, bottom) -> bottom - top } ?: return@LaunchedEffect
+        dictationView.bringIntoView(androidx.compose.ui.geometry.Rect(0f, (height - 1f).coerceAtLeast(0f), 1f, height + 1f))
+    }
+    // تا حرف زدن ادامه دارد ذخیره‌ی معمولی منتظر سکوت می‌ماند؛ این یکی هر چند ثانیه ذخیره می‌کند
+    LaunchedEffect(dictationSpot != null) {
+        while (dictationSpot != null && autoSaveEnabled) { delay(3000); if (dictationSpot?.text?.isNotBlank() == true) saveLatest() }
+    }
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(dictationSpot != null) {
+        hostView.keepScreenOn = dictationSpot != null
+        onDispose { hostView.keepScreenOn = false }
+    }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val watcher = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) dictation.stop() }
+        lifecycle.addObserver(watcher)
+        onDispose {
+            lifecycle.removeObserver(watcher)
+            if (dictationSpot?.text?.isNotBlank() == true) saveLatest()
+            dictation.drop()
+            Dictation.release()
+        }
+    }
+
     val canvasBg = if (bgColor == 0) extra.editorBg else noteTintColor(bgColor)
     val accentYellow = extra.note
     val highlightBg = accentYellow.copy(alpha = if (isDark) 0.34f else 0.28f)
@@ -628,6 +725,7 @@ fun NoteEditorScreen(
         if (showMenu) {
             showMenu = false
         } else {
+            closeDictation(keep = true)
             val cur = buildCurrentEntry()
             saveIfChanged(cur)
             onBack(cur)
@@ -853,6 +951,7 @@ fun NoteEditorScreen(
                     Column(
                         modifier = Modifier
                             .spot(block.id)
+                            .then(if (dictationSpot?.block?.id == block.id) Modifier.bringIntoViewRequester(dictationView) else Modifier)
                             .fillMaxWidth()
                             .padding(start = AppSpacing.indent * block.indent.coerceIn(0, 4))
                     ) {
@@ -976,6 +1075,7 @@ fun NoteEditorScreen(
                                         }
                                     },
                                     textStyle = baseStyle,
+                                    readOnly = dictationSpot != null,
                                     cursorBrush = SolidColor(extra.cursor),
                                     visualTransformation = visualTransformation,
                                     modifier = Modifier
@@ -1109,7 +1209,7 @@ fun NoteEditorScreen(
                 ) {
                     // Undo فقط وقتی تاریخچه ویرایش وجود دارد با انیمیشن فنری ظاهر می‌شود
                     AnimatedVisibility(
-                        visible = isEditingMode && undoStack.isNotEmpty(),
+                        visible = (isEditingMode || justDictated) && undoStack.isNotEmpty() && dictationSpot == null,
                         enter = expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f), expandFrom = Alignment.End, clip = false) + scaleIn(IosMotion.ContextBounceSpring, initialScale = 0.5f) + fadeIn(tween(150)),
                         exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 520f), shrinkTowards = Alignment.End, clip = false) + scaleOut(tween(150), targetScale = 0.5f) + fadeOut(tween(110))
                     ) {
@@ -1170,7 +1270,7 @@ fun NoteEditorScreen(
 
                     // دکمه طلایی دایره‌ای ✓ (44dp دقیقاً مشابه مرجع)
                     AnimatedVisibility(
-                        visible = isEditingMode,
+                        visible = isEditingMode && dictationSpot == null,
                         enter = expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f), expandFrom = Alignment.End, clip = false) + scaleIn(IosMotion.ContextBounceSpring, initialScale = 0.5f) + fadeIn(tween(150)),
                         exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 520f), shrinkTowards = Alignment.End, clip = false) + scaleOut(tween(150), targetScale = 0.5f) + fadeOut(tween(110))
                     ) {
@@ -1285,6 +1385,7 @@ fun NoteEditorScreen(
                         DockMode.READ -> Row(Modifier.height(50.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             DockIcon(NotesGlyphs.CheckList, "چک‌لیست", ink) { insertOrToggleListBlock(RichBlockType.CHECKLIST) }
                             DockIcon(NotesGlyphs.Scribble, "نوشتن با قلم", ink) { openInk() }
+                            DockIcon(NotesGlyphs.Mic, "نوشتن با صدا", ink) { onNeedMic(::startDictation) }
                             DockIcon(NotesGlyphs.Clip, "پیوست", ink) { showAttachSheet = true }
                         }
                         DockMode.ATTACH -> AttachMenu(
@@ -1294,7 +1395,10 @@ fun NoteEditorScreen(
                         )
                         DockMode.EDIT -> {
                             val gap = spreadingGap(24.dp)
-                            if (isRecordingVoice) {
+                            if (dictationSpot != null) DictationBar(
+                                listening = dictation.phase == Dictation.Phase.LISTENING, level = { dictation.level },
+                                onCancel = { closeDictation(keep = false) }, onDone = { dictation.stop() }
+                            ) else if (isRecordingVoice) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1351,6 +1455,7 @@ fun NoteEditorScreen(
                                             }
                                         )
                                     }
+                                    item { Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "نوشتن با صدا" }) { ToolbarIconBtn(NotesGlyphs.Mic, false, accentYellow, isDark) { onNeedMic(::startDictation) } } }
                                     item { ToolbarIconBtn(NotesGlyphs.CheckList, focusedBlock?.type == RichBlockType.CHECKLIST, accentYellow, isDark) { insertOrToggleListBlock(RichBlockType.CHECKLIST) } }
                                     item { Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "نوشتن با قلم" }) { ToolbarIconBtn(NotesGlyphs.Scribble, false, accentYellow, isDark) { openInk() } } }
                                     item { ToolbarIconBtn(NotesGlyphs.Table, false, accentYellow, isDark) { insertTableBlock() } }
@@ -1658,6 +1763,41 @@ private fun AttachRow(icon: ImageVector, label: String, tint: Color, onClick: ()
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** جایی که حرف‌ها نوشته می‌شوند: پاراگراف پیش از شروع، متن دو طرف مکان‌نما و کل یادداشت برای «لغو». */
+private data class DictationSpot(val block: RichBlock, val before: String, val after: String, val original: List<RichBlock>, val text: String = "")
+
+@Composable
+private fun DictationBar(listening: Boolean, level: () -> Float, onCancel: () -> Unit, onDone: () -> Unit) {
+    val extra = LocalSarvakColors.current
+    val loud by animateFloatAsState(level(), spring(dampingRatio = 0.9f, stiffness = 400f), label = "loud")
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).iosPressScale(pressedScale = 0.92f, onClick = onCancel), contentAlignment = Alignment.Center) {
+                Icon(NotesGlyphs.Close, contentDescription = "لغو نوشتن با صدا", tint = extra.mutedText, modifier = Modifier.size(20.dp))
+            }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                    if (listening) {
+                        Box(Modifier.size(28.dp).graphicsLayer { val s = 0.45f + loud * 0.55f; scaleX = s; scaleY = s }.background(extra.red.copy(alpha = 0.22f), CircleShape))
+                        Box(Modifier.size(10.dp).background(extra.red, CircleShape))
+                    }
+                }
+                Text(
+                    if (listening) "حرف بزنید" else "در حال نوشتن…",
+                    fontSize = TypeSize.body, lineHeight = TypeLine.body, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 6.dp)
+                )
+            }
+            Box(
+                Modifier.size(48.dp).iosPressScale(pressedScale = 0.92f, onClick = { if (listening) onDone() }), contentAlignment = Alignment.Center
+            ) {
+                Box(Modifier.size(42.dp).graphicsLayer { alpha = if (listening) 1f else 0.4f }.background(extra.note, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Check, contentDescription = "پایان نوشتن با صدا", tint = if (extra.groupedBg == Color.Black) Color.Black else Color.White, modifier = Modifier.size(22.dp))
+                }
+            }
+        }
     }
 }
 
