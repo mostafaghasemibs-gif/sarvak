@@ -54,3 +54,15 @@ cd android
 gradle assembleRelease
 ```
 برای انتشار در مارکت‌ها (کافه‌بازار / مایکت / گوگل‌پلی)، یک فایل `keystore.properties` در پوشه `android/` بسازید و کلید امضای اختصاصی خودتان (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) را در آن قرار دهید.
+
+---
+
+## مجوز
+
+کد Kin با مجوز **GNU GPL نسخه‌ی ۳ یا هر نسخه‌ی بعدی (GPL-3.0-or-later)** منتشر می‌شود؛ متن کامل در فایل [`LICENSE`](LICENSE) است.
+هر کس می‌تواند برنامه را به کار ببرد، تغییر دهد و پخش کند، به شرط آن‌که نسخه‌ی خودش را هم با همین مجوز و همراه کد منتشر کند. برنامه بدون هیچ ضمانتی عرضه می‌شود.
+
+بخش‌هایی که از دیگران است مجوز خودشان را دارند:
+
+- موتور و مدل‌های تبدیل صدا به متن: [TinyASR](https://github.com/dkaraush/tinyasr)، ‏GPL-3.0-or-later (`native/dictation`)
+- فونت استعداد: SIL Open Font License (`android/app/src/main/assets/Estedad-OFL.txt`)
