@@ -285,7 +285,7 @@ private fun FollowList(
             item(key = "title") { HubTitle(title, subtitle, Modifier.collapseTitle(state)) }
             if (filter == FollowFilter.MONEY) item(key = "ledger") { Column { MoneyPanel(now) } }
             if (filter == FollowFilter.MONEY && groups.isNotEmpty()) item(key = "money") {
-                HubSectionHeader("طلب و بدهی آدم‌ها")
+                HubSectionHeader("طلب و بدهی اشخاص")
                 HubCard {
                     SumRow(NotesGlyphs.People, "طلب شما", money.paidTotal)
                     HubDivider()

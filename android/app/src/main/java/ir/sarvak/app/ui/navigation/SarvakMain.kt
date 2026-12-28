@@ -178,7 +178,7 @@ import java.util.UUID
 import kotlin.math.abs
 
 private enum class MainTab(val label: String, val icon: ImageVector) {
-    CONTACTS("آدم‌ها", NotesGlyphs.People),
+    CONTACTS("اشخاص", NotesGlyphs.People),
     NOTES("یادداشت‌ها", NotesGlyphs.Note),
     OVERVIEW("پیگیری‌ها", NotesGlyphs.CheckList),
     SETTINGS("تنظیمات", Icons.Rounded.Settings)

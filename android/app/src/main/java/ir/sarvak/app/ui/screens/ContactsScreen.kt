@@ -159,7 +159,7 @@ private sealed class ContactSubPage {
 
     data object All : ContactSubPage() {
         override val id = "sys_all"
-        override val title = "همه آدم‌ها"
+        override val title = "همه اشخاص"
         override val subtitleSuffix = "نفر"
     }
 
@@ -286,7 +286,7 @@ fun ContactsScreen(
     // پوشه‌های دستهین (مطابق دقیق الگوی مینیمال iOS 26 Folders)
     val folderItems = remember(summaries.size, categoryCounts, customCategories) {
         val list = mutableListOf<FolderRowItem>()
-        list.add(FolderRowItem(page = null, title = "همه آدم‌ها", count = summaries.size, isCustom = false))
+        list.add(FolderRowItem(page = null, title = "همه اشخاص", count = summaries.size, isCustom = false))
 
         val customKeys = customCategories.map { it.key }.toSet()
         customCategories.forEach { cc ->
@@ -366,7 +366,7 @@ fun ContactsScreen(
     categoryToDelete?.let { key ->
         ConfirmDeleteDialog(
             title = "حذف دسته",
-            message = "دسته حذف می‌شود. آدم‌های داخل آن حذف نمی‌شوند.",
+            message = "دسته حذف می‌شود. اشخاص داخل آن حذف نمی‌شوند.",
             onConfirm = {
                 categoryToDelete = null
                 if ((activePage as? ContactSubPage.Category)?.key == key) activePage = null
@@ -484,7 +484,7 @@ fun ContactsScreen(
                         ) {
                             // تیتر بزرگ و تمیز سروک
                             item(key = "large_title") {
-                                HubTitle("سروک", if (isCloudConnected) "متصل به فضای ابری" else "${PersianDate.toPersianDigits(summaries.size.toString())} نفر", Modifier.collapseTitle(hubListState))
+                                HubTitle("Kin", if (isCloudConnected) "متصل به فضای ابری" else "${PersianDate.toPersianDigits(summaries.size.toString())} نفر", Modifier.collapseTitle(hubListState))
                             }
 
                             if (hubQuery.isNotBlank()) {
@@ -806,7 +806,7 @@ fun ContactsScreen(
         }
         if (confirmPickedDelete) ConfirmDeleteDialog(
             title = "حذف ${PersianDate.toPersianDigits(picked.size.toString())} نفر",
-            message = "این آدم‌ها و هر چه برایشان ثبت کرده‌اید حذف می‌شوند.",
+            message = "این اشخاص و هر چه برایشان ثبت کرده‌اید حذف می‌شوند.",
             onConfirm = { confirmPickedDelete = false; onDeleteContacts(picked.toList()); endSelecting() },
             onDismiss = { confirmPickedDelete = false }
         )

@@ -86,7 +86,7 @@ fun OnboardingScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        val title = if (step == OnboardingStep.PERMISSIONS) "دسترسی‌ها" else "به سروک خوش آمدید"
+        val title = if (step == OnboardingStep.PERMISSIONS) "دسترسی‌ها" else "به Kin خوش آمدید"
         Text(title, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
         val primary = ButtonDefaults.buttonColors(containerColor = extra.note, contentColor = Color(0xFF1C1C1E))
         val wide = Modifier.fillMaxWidth().height(52.dp)

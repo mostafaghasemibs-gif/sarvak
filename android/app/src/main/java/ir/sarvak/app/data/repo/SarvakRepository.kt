@@ -864,7 +864,7 @@ class SarvakRepository(private val context: Context) {
         if (db.getAllContacts(includeDeleted = true).isNotEmpty()) return@withContext
         val now = System.currentTimeMillis()
         val sample = ContactEntity(
-            name = "نمونه سروک",
+            name = "نمونه Kin",
             phone = "09120000000",
             phoneNormalized = "09120000000",
             company = "راهنمای سریع",
@@ -881,7 +881,7 @@ class SarvakRepository(private val context: Context) {
             EntryEntity(
                 contactUuid = sample.uuid,
                 type = EntryType.NOTE,
-                title = "به سروک ۳.۰ (طراحی شیشه‌ای اپل نوت) خوش آمدید!",
+                title = "به Kin خوش آمدید!",
                 content = "☐ طراحی شیشه‌ای Liquid Glass و انیمیشن‌های اپل\n☐ ۴ حالت نمایش (فهرست، فشرده، گالری ۲ ستونه، گروه تاریخ)\n☐ قفل یادداشت‌ها با اثر انگشت و رمز ۴ رقمی\n☐ ویرایشگر حرفه‌ای شبیه اپل نوت (تیتر، بولد، هایلایت، چک‌لیست)\n#راهنما #شروع",
                 folderUuid = "folder-personal",
                 tagsCsv = "راهنما,شروع",

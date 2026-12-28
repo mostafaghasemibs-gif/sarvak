@@ -227,7 +227,7 @@ fun SettingsScreen(
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isLoggedIn && user.name.isNotBlank()) user.name else "حساب ابری سروک",
+                        text = if (isLoggedIn && user.name.isNotBlank()) user.name else "حساب ابری Kin",
                         fontFamily = Vazirmatn,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -436,7 +436,7 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (isRegisterMode) "ساخت حساب و اتصال" else "ورود و همگام‌سازی") }
                     } else {
-                        OutlinedTextField(value = urlInput, onValueChange = { urlInput = it }, label = { Text("آدرس سرور سروک") }, singleLine = true, shape = RoundedCornerShape(12.dp), textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = urlInput, onValueChange = { urlInput = it }, label = { Text("آدرس سرور Kin") }, singleLine = true, shape = RoundedCornerShape(12.dp), textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr), modifier = Modifier.fillMaxWidth())
                         TextButton(onClick = { onTestServer(urlInput) }, enabled = !isBusy && urlInput.isNotBlank()) { Text("تست اتصال", color = extra.noteText) }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("ورود", fontWeight = if (!isRegisterMode) FontWeight.Bold else FontWeight.Normal, color = if (!isRegisterMode) extra.noteText else extra.mutedText, modifier = Modifier.clickable { isRegisterMode = false })
@@ -459,7 +459,7 @@ fun SettingsScreen(
                 }
             }
         }
-        IosSettingsFootnote("یادداشت‌ها و آدم‌های شما بین دستگاه‌های متصل همگام می‌شوند.")
+        IosSettingsFootnote("یادداشت‌ها و اشخاص شما بین دستگاه‌های متصل همگام می‌شوند.")
 
         Spacer(Modifier.height(18.dp))
 
@@ -592,7 +592,7 @@ private fun ReminderCard() {
         }
     }
     IosSettingsFootnote(
-        if (!enabled) "اعلان سروک در گوشی بسته است و هیچ یادآوری‌ای نمی‌رسد. بزنید و روشنش کنید."
+        if (!enabled) "اعلان Kin در گوشی بسته است و هیچ یادآوری‌ای نمی‌رسد. بزنید و روشنش کنید."
         else if (ring) "در زمان جلسه، اقدام یا هدف، گوشی تا ۴۵ ثانیه زنگ می‌زند. اگر گوشی بی‌صدا باشد زنگ نمی‌زند."
         else "در زمان جلسه، اقدام یا هدف فقط یک اعلان می‌آید."
     )
@@ -688,10 +688,10 @@ private fun UpdateCard() {
         when (step) {
             UpdateStep.AVAILABLE -> "یک بار بزنید؛ خودش دانلود می‌کند و صفحه‌ی نصب را می‌آورد. اطلاعات شما سر جایش می‌ماند."
             UpdateStep.DOWNLOADING -> "می‌توانید در برنامه بگردید؛ دانلود ادامه دارد."
-            UpdateStep.NEEDS_PERMISSION -> "گوشی یک بار اجازه می‌خواهد. گزینه‌ی سروک را روشن کنید و برگردید."
+            UpdateStep.NEEDS_PERMISSION -> "گوشی یک بار اجازه می‌خواهد. گزینه‌ی Kin را روشن کنید و برگردید."
             UpdateStep.READY -> "در صفحه‌ی باز شده «نصب» یا «به‌روزرسانی» را بزنید. اطلاعات شما سر جایش می‌ماند."
             UpdateStep.DOWNLOAD_FAILED -> "دانلود کامل نشد. اینترنت را بررسی کنید یا با مرورگر دانلود کنید."
-            UpdateStep.CHECK_FAILED -> "به صفحه‌ی انتشار سروک وصل نشدیم. اینترنت را بررسی کنید."
+            UpdateStep.CHECK_FAILED -> "به صفحه‌ی انتشار Kin وصل نشدیم. اینترنت را بررسی کنید."
             else -> "نسخه‌ی نصب‌شده: ${PersianDate.toPersianDigits(BuildConfig.VERSION_NAME)}"
         }
     )
