@@ -9,9 +9,7 @@ import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -46,7 +44,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ir.sarvak.app.ui.theme.LocalSarvakColors
 import ir.sarvak.app.util.PersianDate
 
@@ -74,32 +71,6 @@ fun HubTitle(title: String, subtitle: String?, modifier: Modifier = Modifier) {
         if (subtitle != null) {
             Text(subtitle, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = LocalSarvakColors.current.mutedText, modifier = Modifier.padding(top = 2.dp))
         }
-    }
-}
-
-/** تیتر آرام برای بخش «اخیر» که نباید با پوشه‌ها رقابت کند. */
-@Composable
-fun HubQuietHeader(title: String) {
-    Text(
-        title, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.Medium, color = LocalSarvakColors.current.mutedText,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
-    )
-}
-
-/** ردیف «اخیر»: یک‌خطی، کوچک‌تر و کم‌رنگ‌تر از پوشه؛ متن درست زیر نام پوشه‌ها می‌نشیند. */
-@Composable
-fun HubRecentRow(label: String, date: String, onLongClick: () -> Unit, onClick: () -> Unit, faded: Boolean = false, leading: @Composable () -> Unit) {
-    val muted = LocalSarvakColors.current.mutedText
-    Row(
-        Modifier.fillMaxWidth().height(46.dp).iosPressClickable(pressColor = rowPressColor(), onLongClick = onLongClick, onClick = onClick).padding(end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.width(52.dp).padding(end = 2.dp), contentAlignment = Alignment.Center) { leading() }
-        Text(
-            label, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = if (faded) muted else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f),
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-        )
-        Text(date, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = muted, modifier = Modifier.padding(start = 10.dp))
     }
 }
 

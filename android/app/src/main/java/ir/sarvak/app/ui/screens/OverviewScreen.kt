@@ -16,8 +16,6 @@ import ir.sarvak.app.ui.components.NotesBackButton
 import ir.sarvak.app.ui.components.HubTitle
 import ir.sarvak.app.ui.components.HubSectionHeader
 import ir.sarvak.app.ui.components.HubRow
-import ir.sarvak.app.ui.components.HubQuietHeader
-import ir.sarvak.app.ui.components.HubRecentRow
 import ir.sarvak.app.ui.components.HubDivider
 import ir.sarvak.app.ui.components.HubCard
 import ir.sarvak.app.ui.components.MeetingDays
@@ -48,24 +46,17 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedContent
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -77,17 +68,10 @@ import ir.sarvak.app.ui.components.iosPressScale
 import ir.sarvak.app.ui.components.LiquidGlassSurface
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,14 +81,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ir.sarvak.app.data.model.EntryEntity
 import ir.sarvak.app.data.model.EntryType
 import ir.sarvak.app.data.model.OverviewEntryItem
@@ -112,7 +94,6 @@ import ir.sarvak.app.ui.components.iosPressClickable
 import ir.sarvak.app.ui.theme.LocalSarvakColors
 import ir.sarvak.app.util.BalanceCalculator
 import ir.sarvak.app.util.FollowFilter
-import ir.sarvak.app.util.FollowSection
 import ir.sarvak.app.util.FollowUps
 import ir.sarvak.app.util.Meeting
 import ir.sarvak.app.util.Outcome
@@ -150,7 +131,7 @@ fun OverviewScreen(
         spec = { following -> notesPush(back = targetState == null, followingFinger = following) },
         modifier = Modifier.clipToBounds()
     ) { current ->
-        if (current == null) FollowHub(items, underPageDim(), onOpen, { if (!it.entry.isDone) target = it }) { page = it }
+        if (current == null) FollowHub(items, underPageDim()) { page = it }
         else FollowList(
             items = items,
             filter = if (current == DONE_PAGE) null else FollowFilter.valueOf(current),
@@ -185,8 +166,6 @@ private fun iconOf(filter: FollowFilter): ImageVector = when (filter) {
 private fun FollowHub(
     items: List<OverviewEntryItem>,
     modifier: Modifier,
-    onOpen: (EntryEntity) -> Unit,
-    onOutcome: (OverviewEntryItem) -> Unit,
     onSelect: (String) -> Unit
 ) {
     val extra = LocalSarvakColors.current
@@ -194,7 +173,6 @@ private fun FollowHub(
     val due = remember(items) { FollowFilter.entries.associateWith { FollowUps.dueCount(items, it, now) } }
     val open = remember(items) { FollowFilter.entries.associateWith { FollowUps.openCount(items, it) } }
     val doneCount = remember(items) { FollowUps.done(items).size }
-    val recents = remember(items) { FollowUps.recent(items) }
     var collapsed by rememberSaveable { mutableStateOf(false) }
     val state = rememberLazyListState()
     LazyColumn(
@@ -229,27 +207,6 @@ private fun FollowHub(
         }
         item(key = "done") {
             HubCard { HubRow(Icons.Outlined.DoneAll, "انجام‌شده‌ها", doneCount.takeIf { it > 0 }) { onSelect(DONE_PAGE) } }
-            Spacer(Modifier.height(18.dp))
-        }
-        if (recents.isNotEmpty()) item(key = "recent") {
-            HubQuietHeader("آخرین اقدامات و OKRها")
-            HubCard {
-                recents.forEachIndexed { i, item ->
-                    val e = item.entry
-                    if (i > 0) HubDivider()
-                    HubRecentRow(followTitle(e), PersianDate.formatShortDate(e.updatedAt), onLongClick = { onOutcome(item) }, onClick = { onOpen(e) }, faded = e.isDone) {
-                        Icon(
-                            when {
-                                e.isDone -> Icons.Rounded.Check
-                                e.type == EntryType.OKR -> iconOf(FollowFilter.OKR)
-                                Meeting.isMeeting(e) -> iconOf(FollowFilter.MEETING)
-                                else -> iconOf(FollowFilter.ACTION)
-                            },
-                            contentDescription = if (e.isDone) "انجام‌شده" else null, tint = extra.mutedText, modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-            }
         }
     }
 }

@@ -233,7 +233,7 @@ fun SarvakMain(
     var sortOrder by remember { mutableStateOf(repository.prefs.notesSortOrder) }
     var noteStartStyle by remember { mutableStateOf(repository.prefs.noteStartStyle) }
     var checkedSortMode by remember { mutableStateOf(repository.prefs.checkedSortMode) }
-    var mathResultsMode by remember { mutableStateOf(repository.prefs.mathResultsMode) }
+    val mathResultsMode = remember { repository.prefs.mathResultsMode }
     var noteTextSize by remember { mutableStateOf(repository.prefs.noteTextSize) }
     var autoSaveNotes by remember { mutableStateOf(repository.prefs.autoSaveNotes) }
     var customCategories by remember { mutableStateOf(repository.prefs.customContactCategories) }
@@ -1242,7 +1242,6 @@ fun SarvakMain(
                             sortOrder = sortOrder,
                             noteStartStyle = noteStartStyle,
                             checkedSortMode = checkedSortMode,
-                            mathResultsMode = mathResultsMode,
                             noteTextSize = noteTextSize,
                             autoSaveNotes = autoSaveNotes,
                             themeMode = themeMode,
@@ -1423,7 +1422,6 @@ fun SarvakMain(
                             onSortOrderChange = { repository.prefs.notesSortOrder = it; sortOrder = it },
                             onNoteStartStyleChange = { repository.prefs.noteStartStyle = it; noteStartStyle = it },
                             onCheckedSortModeChange = { repository.prefs.checkedSortMode = it; checkedSortMode = it },
-                            onMathResultsModeChange = { repository.prefs.mathResultsMode = it; mathResultsMode = it },
                             onNoteTextSizeChange = { repository.prefs.noteTextSize = it; noteTextSize = it },
                             onAutoSaveChange = { repository.prefs.autoSaveNotes = it; autoSaveNotes = it },
                             onImportPhoneContacts = { requestImportPhoneContacts() },

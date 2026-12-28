@@ -475,9 +475,9 @@ fun ContactsScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
-                            // هم‌نام همان زبانه
+                            // عنوان صفحه
                             item(key = "large_title") {
-                                HubTitle("اشخاص", null, Modifier.collapseTitle(hubListState))
+                                HubTitle("ارتباطات", null, Modifier.collapseTitle(hubListState))
                             }
 
                             if (hubQuery.isNotBlank()) {

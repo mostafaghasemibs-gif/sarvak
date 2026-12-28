@@ -1,5 +1,6 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.components.ProfileRow
 import ir.sarvak.app.ui.theme.TypeSize
 import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.material.icons.rounded.Sms
@@ -9,7 +10,6 @@ import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.SwitchDefaults
 import ir.sarvak.app.BuildConfig
-import ir.sarvak.app.ui.components.SarvakMenuSurface
 import ir.sarvak.app.ui.components.RowChevron
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -44,21 +43,15 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import kotlinx.coroutines.launch
 import ir.sarvak.app.util.UpdateChecker
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
-import androidx.compose.material.icons.rounded.Calculate
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sort
@@ -92,17 +85,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import ir.sarvak.app.data.model.CheckedSortMode
 import ir.sarvak.app.data.model.CloudProvider
-import ir.sarvak.app.data.model.MathResultsMode
 import ir.sarvak.app.data.model.NoteStartStyle
 import ir.sarvak.app.data.model.NoteTextSize
 import ir.sarvak.app.data.model.NotesSortOrder
 import ir.sarvak.app.data.model.ThemeMode
 import ir.sarvak.app.data.model.UserProfile
-import ir.sarvak.app.ui.components.LiquidGlassSurface
 import ir.sarvak.app.ui.components.iosPressClickable
 import ir.sarvak.app.ui.theme.LocalSarvakColors
 import ir.sarvak.app.ui.theme.AppFont
@@ -121,7 +110,6 @@ fun SettingsScreen(
     sortOrder: NotesSortOrder,
     noteStartStyle: NoteStartStyle,
     checkedSortMode: CheckedSortMode,
-    mathResultsMode: MathResultsMode,
     noteTextSize: NoteTextSize,
     autoSaveNotes: Boolean,
     themeMode: ThemeMode,
@@ -146,7 +134,6 @@ fun SettingsScreen(
     onSortOrderChange: (NotesSortOrder) -> Unit,
     onNoteStartStyleChange: (NoteStartStyle) -> Unit,
     onCheckedSortModeChange: (CheckedSortMode) -> Unit,
-    onMathResultsModeChange: (MathResultsMode) -> Unit,
     onNoteTextSizeChange: (NoteTextSize) -> Unit,
     onAutoSaveChange: (Boolean) -> Unit,
     onImportPhoneContacts: () -> Unit,
@@ -199,56 +186,8 @@ fun SettingsScreen(
         )
         Spacer(Modifier.height(12.dp))
 
-        // کارت ۱: پروفایل / حساب ابری (دقیقاً مطابق مرجع Settings iOS 26)
-        Surface(
-            color = extra.cardBg,
-            shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .iosPressClickable { showCloudEditor = !showCloudEditor }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(if (isLoggedIn) Color(0xFF34C759).copy(alpha = 0.16f) else Color(0xFFE5E5EA)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
-                        contentDescription = null,
-                        tint = if (isLoggedIn) Color(0xFF248A3D) else extra.mutedText,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isLoggedIn && user.name.isNotBlank()) user.name else "حساب ابری Kin",
-                        fontFamily = AppFont,
-                        fontSize = TypeSize.body, lineHeight = TypeLine.body,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (isLoggedIn) user.email.ifBlank { "متصل به فضای ابری" } else "آفلاین روی گوشی · اتصال به کلود",
-                        fontFamily = AppFont,
-                        fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
-                        color = extra.mutedText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                RowChevron(modifier = Modifier, tint = Color(0xFFC7C7CC), size = 13.dp)
-            }
-        }
+        // کارت ۱: تصویر، اسم و موبایل؛ پیش از ورود، راه ورود را باز می‌کند
+        ProfileRow(user, isLoggedIn) { showCloudEditor = !showCloudEditor }
 
         Spacer(Modifier.height(18.dp))
 
@@ -274,18 +213,6 @@ fun SettingsScreen(
                 onClick = {
                     openPicker("شروع یادداشت جدید با", NoteStartStyle.entries.map { it.label to (it == noteStartStyle) }) {
                         onNoteStartStyleChange(NoteStartStyle.entries[it])
-                    }
-                }
-            )
-            IosSettingsDivider()
-            IosSettingsRow(
-                icon = Icons.Rounded.Calculate,
-                badgeColor = Color(0xFFFF9500),
-                label = "نتایج ریاضی",
-                value = mathResultsMode.label,
-                onClick = {
-                    openPicker("نتایج ریاضی (Math Notes)", MathResultsMode.entries.map { it.label to (it == mathResultsMode) }) {
-                        onMathResultsModeChange(MathResultsMode.entries[it])
                     }
                 }
             )

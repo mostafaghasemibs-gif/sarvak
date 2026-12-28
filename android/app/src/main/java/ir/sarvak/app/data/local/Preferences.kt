@@ -178,7 +178,7 @@ class Preferences(context: Context) {
         set(value) = prefs.edit().putString("checked_sort_mode", value.key).apply()
 
     var mathResultsMode: MathResultsMode
-        get() = MathResultsMode.fromKey(prefs.getString("math_results_mode", MathResultsMode.SUGGEST.key))
+        get() = MathResultsMode.fromKey(prefs.getString("math_results_mode", MathResultsMode.OFF.key))
         set(value) = prefs.edit().putString("math_results_mode", value.key).apply()
 
     var noteTextSize: NoteTextSize
@@ -319,6 +319,12 @@ class Preferences(context: Context) {
     fun markPermissionRequested(permission: String) {
         prefs.edit().putBoolean("perm_req_$permission", true).apply()
     }
+
+    // اسم و تصویر خود کاربر، جدا برای هر حساب و فقط روی همین گوشی
+    fun myName(account: String): String = prefs.getString("my_name:$account", "").orEmpty()
+    fun myPhoto(account: String): String = prefs.getString("my_photo:$account", "").orEmpty()
+    fun saveMe(account: String, name: String, photo: String) =
+        prefs.edit().putString("my_name:$account", name).putString("my_photo:$account", photo).apply()
 
     fun userProfile(): UserProfile = when (cloudProvider) {
         CloudProvider.SUPABASE -> UserProfile(0L, supabaseUserName, supabaseUserEmail)
