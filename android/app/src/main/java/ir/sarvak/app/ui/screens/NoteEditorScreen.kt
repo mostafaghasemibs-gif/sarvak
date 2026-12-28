@@ -1,5 +1,8 @@
 package ir.sarvak.app.ui.screens
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.rounded.ArrowUpward
 import ir.sarvak.app.speech.Dictation
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -313,8 +316,10 @@ fun NoteEditorScreen(
     var showAttachSheet by remember { mutableStateOf(false) }
     var showColorSheet by remember { mutableStateOf(false) }
     var inking by remember(entry.uuid) { mutableStateOf(false) }
+    var beforeInk by remember(entry.uuid) { mutableStateOf<List<RichBlock>>(emptyList()) }
     val spots = remember(entry.uuid) { HashMap<String, Pair<Float, Float>>() }
     val sheet = remember(entry.uuid) { arrayOfNulls<LayoutCoordinates>(1) }
+    val window = remember(entry.uuid) { arrayOfNulls<LayoutCoordinates>(1) }
     fun Modifier.spot(id: String) = onGloballyPositioned { val y = it.positionInParent().y; spots[id] = y to y + it.size.height }
     var showTypeSheet by remember { mutableStateOf(false) }
     var lightboxPath by remember { mutableStateOf<String?>(null) }
@@ -507,11 +512,47 @@ fun NoteEditorScreen(
         saveTick++
     }
 
+    fun inkUnit() = Ink.WIDTH / (sheet[0]?.size?.width ?: 1).coerceAtLeast(1).toFloat()
+    fun inkSpan(b: RichBlock): IntRange? = spots[b.id]?.let { (top, bottom) -> (top * inkUnit()).roundToInt()..(bottom * inkUnit()).roundToInt() }
+
+    fun inkGap(b: RichBlock): Int = with(density) { (AppSpacing.between(b.type, RichBlockType.DRAWING).toPx() * inkUnit()).roundToInt() }
+
+    fun writeIn(block: RichBlock, cursor: Int) {
+        explicitEditing = true
+        pendingFocusId = block.id
+        pendingFocusCursor = cursor
+    }
+
+    /** نوشتن درست زیر یک نقاشی: اول نوشته‌ی بعدی، و اگر نبود یک خط تازه. */
+    fun writeUnder(drawing: String) {
+        val idx = blocks.indexOfFirst { it.id == drawing }
+        if (idx < 0) return
+        val next = blocks.drop(idx + 1).firstOrNull { !it.isOverlay }
+        if (next != null && !next.type.isObject) return writeIn(next, 0)
+        val line = RichBlock(type = RichBlockType.BODY, text = "")
+        blocks = blocks.toMutableList().apply { add(idx + 1, line) }
+        writeIn(line, 0)
+    }
+
+    /** لمس جای خالی پایین یادداشت. [y] به پیکسل، از بالای همین برگه. */
+    fun writeAtEnd(y: Float) {
+        val low = InkLayer.hanging(blocks, ::inkSpan)
+        if (low != null && y * inkUnit() > low) {
+            pushUndoSnapshot(blocks)
+            blocks = InkLayer.openBelow(blocks, ::inkGap, ::inkSpan)
+            saveTick++
+        }
+        val last = blocks.lastOrNull()
+        if (last != null && !last.type.isObject) writeIn(last, last.text.length)
+        else RichBlock(type = RichBlockType.BODY, text = "").let { blocks = blocks + it; writeIn(it, 0) }
+    }
+
     fun openInk() {
         focusManager.clearFocus()
         keyboardController?.hide()
         showStyleBar = false
         showAttachSheet = false
+        beforeInk = blocks
         inking = true
     }
 
@@ -519,29 +560,27 @@ fun NoteEditorScreen(
     val inkPage = remember(entry.uuid) {
         object : InkPage {
             private var before: List<RichBlock>? = null
-            private fun unit() = Ink.WIDTH / (sheet[0]?.size?.width ?: 1).coerceAtLeast(1).toFloat()
-            private fun span(b: RichBlock): IntRange? = spots[b.id]?.let { (top, bottom) -> (top * unit()).roundToInt()..(bottom * unit()).roundToInt() }
             override fun frame(pad: LayoutCoordinates): Pair<Offset, Float>? = sheet[0]?.takeIf { it.isAttached && pad.isAttached }?.let { pad.localPositionOf(it, Offset.Zero) to it.size.width.toFloat() }
             override fun isFull() = blocks.sumOf { it.ink.length } > Ink.MAX_CHARS
             override fun scroll(by: Float) { scrollState.dispatchRawDelta(by) }
             override fun draw(stroke: InkStroke) {
                 pushUndoSnapshot(blocks)
-                blocks = InkLayer.draw(blocks, stroke, ::span)
+                blocks = InkLayer.draw(blocks, stroke, ::inkGap, ::inkSpan)
                 saveTick++
             }
             override fun eraseStart() { before = blocks }
-            override fun erase(x: Int, y: Int) { blocks = InkLayer.erase(blocks, x, y, ::span) }
+            override fun erase(x: Int, y: Int) { blocks = InkLayer.erase(blocks, x, y, ::inkSpan) }
             override fun eraseEnd(keep: Boolean) {
                 val old = before ?: return
                 before = null
                 if (old === blocks) return
                 if (keep) { pushUndoSnapshot(old); saveTick++ } else blocks = old
             }
-            override fun strokes() = InkSelect.all(blocks, ::span)
+            override fun strokes() = InkSelect.all(blocks, ::inkSpan)
             override fun hide(keys: Set<InkKey>) { liftedInk = keys }
             override fun place(changes: Map<InkKey, InkStroke?>) {
                 pushUndoSnapshot(blocks)
-                blocks = InkSelect.place(blocks, changes, ::span)
+                blocks = InkSelect.place(blocks, changes, ::inkSpan)
                 saveTick++
             }
         }
@@ -759,6 +798,14 @@ fun NoteEditorScreen(
                 .fillMaxSize()
                 .imePadding()
                 .nestedScroll(nestedScrollConnection)
+                .onGloballyPositioned { window[0] = it }
+                .pointerInput(entry.uuid) {
+                    detectTapGestures { at ->
+                        val page = sheet[0]?.takeIf { it.isAttached } ?: return@detectTapGestures
+                        val y = page.localPositionOf(window[0] ?: return@detectTapGestures, at).y
+                        if (dictationSpot == null && y >= (spots[PAGE_END]?.first ?: return@detectTapGestures)) writeAtEnd(y)
+                    }
+                }
                 .verticalScroll(scrollState)
                 .statusBarsPadding()
                 .wrapContentWidth(Alignment.CenterHorizontally)
@@ -869,7 +916,13 @@ fun NoteEditorScreen(
                 if (block.type == RichBlockType.DRAWING) {
                     InkView(
                         block,
-                        Modifier.zIndex(1f).spot(block.id).semantics { contentDescription = "دست‌نوشته" }.clickable(remember { MutableInteractionSource() }, indication = null, enabled = !block.isOverlay) { openInk() },
+                        Modifier.zIndex(1f).spot(block.id).semantics { contentDescription = "دست‌نوشته" }.then(
+                            if (block.isOverlay) Modifier else Modifier.semantics { onClick { openInk(); true } }.pointerInput(block.id, block.ink) {
+                                // روی خود شکل: قلم؛ درست زیر لبه‌ی پایینش: نوشتن
+                                val low = Ink.bottom(Ink.decode(block.ink)) - Ink.MARGIN / 3
+                                detectTapGestures { at -> if (at.y * Ink.WIDTH / size.width > low) writeUnder(block.id) else openInk() }
+                            }
+                        ),
                         hidden = liftedInk
                     )
                 } else if (block.type == RichBlockType.TABLE) Column(Modifier.spot(block.id)) {
@@ -1142,28 +1195,8 @@ fun NoteEditorScreen(
                 }
             }
 
-            // فضای لمسی خالی پایین یادداشت برای ورود فوری به حالت ویرایش
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        explicitEditing = true
-                        val last = blocks.lastOrNull()
-                        if (last != null && !last.type.isObject) {
-                            pendingFocusId = last.id
-                            pendingFocusCursor = last.text.length
-                        } else {
-                            val newB = RichBlock(type = RichBlockType.BODY, text = "")
-                            blocks = blocks + newB
-                            pendingFocusId = newB.id
-                            pendingFocusCursor = 0
-                        }
-                    }
-            )
+            // جای خالی پایین یادداشت؛ لمسش (و هر جای خالی پایین‌تر) نوشتن را ادامه می‌دهد
+            Spacer(Modifier.fillMaxWidth().height(220.dp).spot(PAGE_END))
         }
         }
         }
@@ -1534,7 +1567,12 @@ fun NoteEditorScreen(
     if (inking) InkPad(
         page = inkPage, canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty(), onUndo = ::performUndo, onRedo = ::performRedo,
         onFull = { android.widget.Toast.makeText(context, "این یادداشت از دست‌نوشته پر شد؛ ادامه را در یادداشت تازه بنویسید.", android.widget.Toast.LENGTH_LONG).show() },
-        onClose = { onSave(buildCurrentEntry()); inking = false; explicitEditing = false }
+        onClose = {
+            onSave(buildCurrentEntry()); inking = false; explicitEditing = false
+            // چک‌لیست و مانند آن بعد از نقاشی زیر آن بیاید، نه بالای آن
+            val drawn = blocks.indexOfLast { it.type == RichBlockType.DRAWING && !it.isOverlay }
+            if (drawn >= 0 && blocks != beforeInk) blocks.drop(drawn + 1).firstOrNull { !it.type.isObject }?.let { focusedBlockId = it.id }
+        }
     )
 
     lightboxPath?.let { p -> ImageLightboxDialog(imagePath = p, onDismiss = { lightboxPath = null }) }
@@ -1929,3 +1967,6 @@ private fun RichTableEditorBlock(
         }
     }
 }
+
+/** نشانی جای خالی پایین یادداشت میان جای بلوک‌ها. */
+private const val PAGE_END = "page-end"

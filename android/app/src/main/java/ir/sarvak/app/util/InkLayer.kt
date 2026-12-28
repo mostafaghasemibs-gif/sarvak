@@ -9,11 +9,11 @@ object InkLayer {
     }
 
     /**
-     * [span] جای هر بلوک است (بالا و پایین، در کاغذ ۱۰۰۰تایی).
+     * [span] جای هر بلوک است (بالا و پایین، در کاغذ ۱۰۰۰تایی) و [gap] فاصله‌ای که صفحه بین آن و نقاشیِ بعدش می‌گذارد.
      * زیر همه‌ی نوشته‌ها دست‌نوشته جای خودش را باز می‌کند؛ روی نوشته‌ها فقط روی متن می‌نشیند.
      * دست‌نوشته‌ی روی متن پیش از همان پاراگراف می‌ماند تا با بلند شدن پاراگراف جابه‌جا نشود؛ فقط برای عنوان بعد از آن است.
      */
-    fun draw(blocks: List<RichBlock>, stroke: InkStroke, span: (RichBlock) -> IntRange?): List<RichBlock> {
+    fun draw(blocks: List<RichBlock>, stroke: InkStroke, gap: (RichBlock) -> Int = { 0 }, span: (RichBlock) -> IntRange?): List<RichBlock> {
         val y = stroke.y(0)
         val last = blocks.indexOfLast(::filled).coerceAtLeast(0)
         val end = span(blocks[last])?.last ?: 0
@@ -27,7 +27,7 @@ object InkLayer {
             else -> null
         }
         if (here != null) return add(blocks, here, stroke, span(blocks[here])?.first ?: 0)
-        if (below || over == 0) { spot = (if (below) last else 0) + 1; top = span(blocks[spot - 1])?.last ?: 0 }
+        if (below || over == 0) { spot = (if (below) last else 0) + 1; top = (span(blocks[spot - 1])?.last ?: 0) + gap(blocks[spot - 1]) }
         else { spot = over; top = span(blocks[over])?.first ?: 0 }
         val near = if (below || over == 0) spot else spot - 1
         blocks.getOrNull(near)?.takeIf { it.type == RichBlockType.DRAWING }?.let { return add(blocks, near, stroke, span(it)?.first ?: top) }
@@ -61,9 +61,41 @@ object InkLayer {
         return if (changed) list.ifEmpty { listOf(RichBlock()) } else blocks
     }
 
-    /** خط روی متن هنگام Enter کنار همان پاراگراف می‌ماند: خط تازه بعد از آن می‌رود. */
+    /** لبه‌ی پایین شکل‌هایی که از زیر آخرین نوشته بیرون زده‌اند؛ اگر نباشد null. */
+    fun hanging(blocks: List<RichBlock>, span: (RichBlock) -> IntRange?): Int? =
+        blocks.filter { hangs(it, end(blocks, span), span) }.maxOfOrNull { (span(it)?.first ?: 0) + Ink.bottom(Ink.decode(it.ink)) }
+
+    /**
+     * زیر شکلی که روی آخرین نوشته کشیده شده جا باز می‌کند تا بشود پایینش نوشت.
+     * شکل در صفحه تکان نمی‌خورد؛ فقط از «روی متن» به «بعد از متن» می‌رود.
+     */
+    fun openBelow(blocks: List<RichBlock>, gap: (RichBlock) -> Int = { 0 }, span: (RichBlock) -> IntRange?): List<RichBlock> {
+        val end = end(blocks, span)
+        val loose = blocks.filter { hangs(it, end, span) }
+        if (loose.isEmpty()) return blocks
+        val anchor = blocks[blocks.indexOfLast(::filled).coerceAtLeast(0)]
+        val onDrawing = anchor.type == RichBlockType.DRAWING
+        val top = if (onDrawing) span(anchor)?.first ?: 0 else end + gap(anchor)
+        val strokes = (if (onDrawing) Ink.decode(anchor.ink) else emptyList()) +
+            loose.flatMap { b -> Ink.decode(b.ink).map { Ink.moved(it, (span(b)?.first ?: 0) - top) } }
+        val room = maxOf(if (onDrawing) Ink.space(anchor) else 0, Ink.bottom(strokes) + Ink.MARGIN)
+        val drawing = (if (onDrawing) anchor else loose.first()).copy(ink = Ink.encode(strokes), inkHeight = room)
+        val gone = loose.map { it.id }.toSet()
+        val list = blocks.filterNot { it.id in gone }.toMutableList()
+        val at = list.indexOfFirst { it.id == anchor.id }
+        if (onDrawing) list[at] = drawing else list.add(at + 1, drawing)
+        if (list.last().type.isObject) list.add(RichBlock())
+        return list
+    }
+
+    private fun end(blocks: List<RichBlock>, span: (RichBlock) -> IntRange?) = blocks.getOrNull(blocks.indexOfLast(::filled).coerceAtLeast(0))?.let { span(it)?.last } ?: 0
+    private fun hangs(b: RichBlock, end: Int, span: (RichBlock) -> IntRange?) = b.isOverlay && (span(b)?.first ?: Int.MIN_VALUE / 2) + Ink.bottom(Ink.decode(b.ink)) > end
+
+    /** شکلی که روی پاراگراف است هنگام Enter کنار همان می‌ماند: خط تازه زیر شکل می‌رود. */
+    private fun covers(b: RichBlock?, fresh: Int) = b != null && b.type == RichBlockType.DRAWING && (if (b.isOverlay) fresh == 1 else Ink.top(Ink.decode(b.ink)) < 0)
+
     fun afterSplit(blocks: List<RichBlock>, fresh: Int): List<RichBlock> =
-        if (fresh == 1 && blocks.getOrNull(2)?.isOverlay == true) blocks.toMutableList().also { it[1] = blocks[2]; it[2] = blocks[1] } else blocks
+        if (covers(blocks.getOrNull(fresh + 1), fresh)) blocks.toMutableList().also { it[fresh] = blocks[fresh + 1]; it[fresh + 1] = blocks[fresh] } else blocks
 
     /** خط‌خطیِ روی متن نباید جلوی Backspace را بگیرد: برای لحظه‌ی چسباندن کنار می‌رود و به خط بالایی می‌رسد. */
     fun beforeMerge(blocks: List<RichBlock>, at: Int): Pair<List<RichBlock>, Int> {
