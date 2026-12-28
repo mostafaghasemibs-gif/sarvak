@@ -38,17 +38,16 @@ object FollowUps {
             .groupBy { sectionOf(it.entry, now) }
             .toSortedMap()
 
-    /** عدد کنار هر پوشه: بازهایی که موعدشان امروز یا قبل از آن است. */
+    /** عدد کنار هر پوشه: همه‌ی بازها، همان که داخل پوشه دیده می‌شود. */
+    fun openCount(items: List<OverviewEntryItem>, filter: FollowFilter): Int =
+        items.count { !it.entry.isDone && isFollowable(it.entry) && matches(it.entry, filter) }
+
+    /** بازهایی که موعدشان امروز یا قبل از آن است. */
     fun dueCount(items: List<OverviewEntryItem>, filter: FollowFilter, now: Long): Int =
         items.count { !it.entry.isDone && isFollowable(it.entry) && matches(it.entry, filter) && sectionOf(it.entry, now) == FollowSection.DUE }
 
     fun done(items: List<OverviewEntryItem>): List<OverviewEntryItem> =
         items.filter { it.entry.isDone && isFollowable(it.entry) }.sortedByDescending { it.entry.updatedAt }
-
-    /** تازه‌ترین اقدام‌ها، جلسه‌ها و OKRها، انجام‌شده یا نشده. */
-    fun recent(items: List<OverviewEntryItem>): List<OverviewEntryItem> =
-        items.filter { !it.entry.isDeleted && (it.entry.type == EntryType.ACTION || it.entry.type == EntryType.OKR) }
-            .sortedByDescending { it.entry.updatedAt }.take(8)
 
     /** گزینه‌های «دوباره یادآوری کن». */
     fun snoozeOptions(now: Long): List<Pair<String, Long>> = buildList {

@@ -1,5 +1,15 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -93,11 +103,22 @@ fun UndoBar(message: String, onUndo: () -> Unit, modifier: Modifier = Modifier) 
 
 @Composable
 fun ConfirmDeleteDialog(title: String, message: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("حذف", color = LocalSarvakColors.current.red) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
-    )
+    val extra = LocalSarvakColors.current
+    val haptics = LocalHapticFeedback.current
+    GlassCard(onLeave = onDismiss) {
+        Text(title, fontSize = TypeSize.subheading, lineHeight = TypeLine.subheading, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(message, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, modifier = Modifier.padding(horizontal = 4.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("انصراف" to false, "حذف" to true).forEach { (label, danger) ->
+                Box(
+                    Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(999.dp))
+                        .background(if (danger) extra.red.copy(alpha = 0.14f) else extra.mutedText.copy(alpha = 0.12f))
+                        .clickable {
+                            if (danger) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onConfirm() } else onDismiss()
+                        },
+                    contentAlignment = Alignment.Center
+                ) { Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, color = if (danger) extra.red else MaterialTheme.colorScheme.onSurface) }
+            }
+        }
+    }
 }

@@ -85,5 +85,5 @@ jobs:
             exit 0
           fi
           gh release create "v$VERSION" sarvak-release.apk sarvak-host-backend.zip \
-            --target "$GITHUB_SHA" --latest --title "سروک $VERSION" \
+            --target "$GITHUB_SHA" --latest --title "Kin $VERSION" \
             --notes "فایل sarvak-release.apk را روی نسخه‌ی قبلی نصب کنید. برنامه را حذف نکنید؛ اطلاعات شما سر جایش می‌ماند."

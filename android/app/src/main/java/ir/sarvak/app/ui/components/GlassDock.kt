@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
@@ -57,7 +59,7 @@ fun GlassDock(mode: DockMode, modifier: Modifier = Modifier, content: @Composabl
                 val opening = targetState != DockMode.READ && initialState != DockMode.ATTACH
                 (fadeIn(tween(190, delayMillis = 50)) togetherWith fadeOut(tween(110))).using(
                     SizeTransform(clip = true) { _, _ ->
-                        if (opening) spring(0.76f, 340f, IntSize(1, 1)) else spring(0.82f, 620f, IntSize(1, 1))
+                        if (opening) spring(0.88f, 340f, IntSize(1, 1)) else spring(0.82f, 620f, IntSize(1, 1))
                     }
                 )
             },
@@ -72,7 +74,7 @@ fun GlassDock(mode: DockMode, modifier: Modifier = Modifier, content: @Composabl
 /** فاصله‌ی آیکون‌های نوار؛ هنگام باز شدن از فشرده به جای خودشان می‌روند. */
 @Composable
 fun AnimatedContentScope.spreadingGap(full: Dp): Dp {
-    val gap by transition.animateDp({ spring(0.80f, 300f) }, label = "dockGap") { if (it == EnterExitState.PreEnter) 2.dp else full }
+    val gap by transition.animateDp({ spring(0.9f, 300f) }, label = "dockGap") { if (it == EnterExitState.PreEnter) 2.dp else full }
     return gap.coerceAtLeast(0.dp)
 }
 
@@ -94,6 +96,6 @@ private fun AttachMenuRow(icon: ImageVector, label: String, onClick: () -> Unit)
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
-        Text(label, fontSize = 17.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, color = MaterialTheme.colorScheme.onSurface)
     }
 }

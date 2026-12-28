@@ -32,16 +32,6 @@ class Preferences(context: Context) {
         get() = prefs.getBoolean("onboarding_done", false)
         set(value) = prefs.edit().putBoolean("onboarding_done", value).apply()
 
-    /** آخرین تماس یا پیامکی که از داخل سروک شروع شده؛ فقط روی همین گوشی. */
-    var contactTouches: Map<String, Long>
-        get() = prefs.getString("contact_touches", "").orEmpty().split(';').mapNotNull { row ->
-            row.substringAfterLast('=', "").toLongOrNull()?.let { row.substringBeforeLast('=') to it }
-        }.toMap()
-        set(value) = prefs.edit().putString(
-            "contact_touches",
-            value.entries.sortedByDescending { it.value }.take(30).joinToString(";") { "${it.key}=${it.value}" }
-        ).apply()
-
     /** پیام‌رسانی که برای هر نفر انتخاب شده؛ فقط روی همین گوشی. */
     var chatChoices: Map<String, String>
         get() = prefs.getString("chat_choices", "").orEmpty().split(';').filter { '=' in it }
@@ -125,6 +115,28 @@ class Preferences(context: Context) {
         get() = prefs.getBoolean("bank_sms", false)
         set(value) = prefs.edit().putBoolean("bank_sms", value).apply()
 
+    /** صدای کوتاه هنگام فرستادن و ثبت. */
+    var sendSound: Boolean
+        get() = prefs.getBoolean("send_sound", true)
+        set(value) = prefs.edit().putBoolean("send_sound", value).apply()
+
+    /** متن همیشگی پیامک‌ها، فقط آن‌هایی که کاربر عوض کرده است. */
+    var smsTexts: String
+        get() = prefs.getString("sms_texts", null) ?: "{}"
+        set(value) = prefs.edit().putString("sms_texts", value).apply()
+
+    /** با این فرد صمیمی نوشته می‌شود یا رسمی. */
+    fun isFriendly(contactUuid: String): Boolean = contactUuid in prefs.getStringSet("sms_friendly", emptySet()).orEmpty()
+    fun setFriendly(contactUuid: String, on: Boolean) {
+        val all = prefs.getStringSet("sms_friendly", emptySet()).orEmpty()
+        prefs.edit().putStringSet("sms_friendly", if (on) all + contactUuid else all - contactUuid).apply()
+    }
+
+    /** چند ثانیه بعد از پیامک بانک پرسیده شود. */
+    var bankWait: Int
+        get() = prefs.getInt("bank_wait", 10)
+        set(value) = prefs.edit().putInt("bank_wait", value).apply()
+
     /** حساب‌ها و انواع هزینه و درآمد. */
     var moneySetup: String
         get() = prefs.getString("money_setup", null).orEmpty()
@@ -166,7 +178,7 @@ class Preferences(context: Context) {
         set(value) = prefs.edit().putString("checked_sort_mode", value.key).apply()
 
     var mathResultsMode: MathResultsMode
-        get() = MathResultsMode.fromKey(prefs.getString("math_results_mode", MathResultsMode.SUGGEST.key))
+        get() = MathResultsMode.fromKey(prefs.getString("math_results_mode", MathResultsMode.OFF.key))
         set(value) = prefs.edit().putString("math_results_mode", value.key).apply()
 
     var noteTextSize: NoteTextSize
@@ -307,6 +319,12 @@ class Preferences(context: Context) {
     fun markPermissionRequested(permission: String) {
         prefs.edit().putBoolean("perm_req_$permission", true).apply()
     }
+
+    // اسم و تصویر خود کاربر، جدا برای هر حساب و فقط روی همین گوشی
+    fun myName(account: String): String = prefs.getString("my_name:$account", "").orEmpty()
+    fun myPhoto(account: String): String = prefs.getString("my_photo:$account", "").orEmpty()
+    fun saveMe(account: String, name: String, photo: String) =
+        prefs.edit().putString("my_name:$account", name).putString("my_photo:$account", photo).apply()
 
     fun userProfile(): UserProfile = when (cloudProvider) {
         CloudProvider.SUPABASE -> UserProfile(0L, supabaseUserName, supabaseUserEmail)

@@ -91,7 +91,7 @@ object PhoneUtils {
         }
     }
 
-    fun copyToClipboard(context: Context, text: String, label: String = "سروک") {
+    fun copyToClipboard(context: Context, text: String, label: String = "Kin") {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         cm.setPrimaryClip(ClipData.newPlainText(label, text))
         Toast.makeText(context, "متن کپی شد.", Toast.LENGTH_SHORT).show()

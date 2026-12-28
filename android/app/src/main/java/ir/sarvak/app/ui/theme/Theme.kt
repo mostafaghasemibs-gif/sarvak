@@ -1,5 +1,9 @@
 package ir.sarvak.app.ui.theme
 
+import ir.sarvak.app.ui.components.IosIndication
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.Spring
@@ -27,11 +31,11 @@ import ir.sarvak.app.R
 import ir.sarvak.app.data.model.EntryType
 import ir.sarvak.app.data.model.ThemeMode
 
-val Vazirmatn = FontFamily(
-    Font(R.font.vazirmatn_regular, FontWeight.Normal),
-    Font(R.font.vazirmatn_medium, FontWeight.Medium),
-    Font(R.font.vazirmatn_medium, FontWeight.SemiBold),
-    Font(R.font.vazirmatn_bold, FontWeight.Bold)
+val AppFont = FontFamily(
+    Font(R.font.estedad_regular, FontWeight.Normal),
+    Font(R.font.estedad_medium, FontWeight.Medium),
+    Font(R.font.estedad_semibold, FontWeight.SemiBold),
+    Font(R.font.estedad_bold, FontWeight.Bold)
 )
 
 // فیزیک فنری دقیق iOS Cupertino (mass: 1, stiffness: 360, damping: 32 ≈ dampingRatio 0.85)
@@ -63,13 +67,16 @@ data class SarvakExtraColors(
     val searchBg: Color,
     val pressHighlight: Color,
     val mutedText: Color,
-    val privacyBg: Color
+    val privacyBg: Color,
+    val cursor: Color,
+    val selection: Color,
+    val link: Color
 )
 
 // پالت دقیق Apple iOS 26 Liquid Glass (Light Mode)
 private val LightExtra = SarvakExtraColors(
     note = Color(0xFFE5AF0A),
-    noteText = Color(0xFF8A6200),
+    noteText = Color(0xFF806000),
     noteSoft = Color(0xFFFFF6DC),
     action = Color(0xFF007AFF),
     actionSoft = Color(0xFFE8F2FF),
@@ -81,16 +88,19 @@ private val LightExtra = SarvakExtraColors(
     smsSoft = Color(0xFFE6F6EA),
     mediaOrange = Color(0xFFFF9500),
     mediaSoft = Color(0x1FFF9500),
-    red = Color(0xFFFF383C),
-    hairline = Color(0x303C3C43),
+    red = Color(0xFFFF3B30),
+    hairline = Color(0x493C3C43),
     groupedBg = Color(0xFFF2F2F7),
     cardBg = Color(0xFFFFFFFF),
     editorBg = Color(0xFFFFFFFF),
-    bodyText = Color(0xFF3A3A3C),
+    bodyText = Color(0xFF000000),
     searchBg = Color(0xFFFDFDFE),
     pressHighlight = Color(0x0D000000), // rgba(0, 0, 0, 0.05)
-    mutedText = Color(0xFF696970),
-    privacyBg = Color(0x1AE5AF0A)
+    mutedText = Color(0xFF636366),
+    privacyBg = Color(0x1AE5AF0A),
+    cursor = Color(0xFFB88600),
+    selection = Color(0x33FFCC00),
+    link = Color(0xFF0066CC)
 )
 
 // پالت دقیق Apple Notes (iOS 26 Dark Mode)
@@ -109,21 +119,24 @@ private val DarkExtra = SarvakExtraColors(
     mediaOrange = Color(0xFFFF9F0A),
     mediaSoft = Color(0x26FF9F0A),
     red = Color(0xFFFF453A),
-    hairline = Color(0x3D545458),
+    hairline = Color(0x99545458),
     groupedBg = Color(0xFF000000),
     cardBg = Color(0xFF1C1C1E),
     editorBg = Color(0xFF000000),
-    bodyText = Color(0xFFEBEBF5),
+    bodyText = Color(0xFFFFFFFF),
     searchBg = Color(0xFF2C2C2E),
     pressHighlight = Color(0xFF2C2C2E),
-    mutedText = Color(0xFFA8A8B0),
-    privacyBg = Color(0x24FFD60A)
+    mutedText = Color(0xFFAEAEB2),
+    privacyBg = Color(0x24FFD60A),
+    cursor = Color(0xFFFFD60A),
+    selection = Color(0x40FFD60A),
+    link = Color(0xFF64B5FF)
 )
 
 val LocalSarvakColors = staticCompositionLocalOf { LightExtra }
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF8A6200),
+    primary = Color(0xFF806000),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFF4CC),
     onPrimaryContainer = Color(0xFF3A2800),
@@ -134,7 +147,7 @@ private val LightScheme = lightColorScheme(
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF000000),
     surfaceVariant = Color(0xFFE5E5EA),
-    onSurfaceVariant = Color(0xFF696970),
+    onSurfaceVariant = Color(0xFF636366),
     // زمینه‌ی پنجره‌ها و منوها سفید، نه ته‌رنگ پیش‌فرض متریال
     surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFFFFFF),
@@ -170,17 +183,18 @@ private val IosLineHeightStyle = LineHeightStyle(
 )
 
 private val SarvakTypography = Typography(
-    displaySmall = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 42.sp, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    headlineSmall = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 36.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    titleLarge = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 30.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    titleMedium = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 24.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    titleSmall = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    bodyLarge = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = 17.sp, lineHeight = 26.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    bodyMedium = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    bodySmall = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    labelLarge = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    labelMedium = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 16.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
-    labelSmall = TextStyle(fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 15.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle)
+    // عنوان صفحه فقط می‌گوید کجاییم؛ آرام می‌ماند تا خود فهرست دیده شود
+    displaySmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = TypeSize.noteTitle, lineHeight = TypeLine.noteTitle, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    headlineSmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Bold, fontSize = TypeSize.noteTitle, lineHeight = TypeLine.noteTitle, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    titleLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    titleMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.body, lineHeight = TypeLine.body, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    titleSmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    bodyLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = TypeSize.body, lineHeight = TypeLine.body, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    bodyMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    bodySmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    labelLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = TypeSize.secondary, lineHeight = TypeLine.toolbar, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    labelMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    labelSmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle)
 )
 
 val AvatarPalette = listOf(
@@ -227,7 +241,15 @@ fun SarvakTheme(
         MaterialTheme(
             colorScheme = if (isDark) DarkScheme else LightScheme,
             typography = SarvakTypography.startingLeft(),
-            content = content
+            // همه‌ی دکمه‌ها به‌جای موج اندروید، مثل iOS زیر انگشت فرو می‌روند
+            content = {
+                val extra = LocalSarvakColors.current
+                CompositionLocalProvider(
+                    LocalIndication provides IosIndication,
+                    LocalTextSelectionColors provides TextSelectionColors(handleColor = extra.cursor, backgroundColor = extra.selection),
+                    content = content
+                )
+            }
         )
     }
 }

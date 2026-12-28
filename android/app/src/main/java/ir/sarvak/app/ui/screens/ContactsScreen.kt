@@ -1,13 +1,17 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import ir.sarvak.app.ui.components.PushPages
+import ir.sarvak.app.ui.components.imePaddingUnderCards
 import androidx.compose.material.icons.outlined.LockOpen
 import ir.sarvak.app.data.model.ContactEntity
 import ir.sarvak.app.ui.components.HubSectionHeader
 import ir.sarvak.app.ui.components.HubTitle
 import ir.sarvak.app.ui.components.HubDivider
 import ir.sarvak.app.ui.components.HubCard
-import ir.sarvak.app.ui.components.HubQuietHeader
-import ir.sarvak.app.ui.components.HubRecentRow
 import ir.sarvak.app.ui.components.HubActionRow
 import ir.sarvak.app.ui.components.HubRow
 import ir.sarvak.app.ui.components.rowPressColor
@@ -145,7 +149,7 @@ import ir.sarvak.app.ui.components.collapseTitle
 import ir.sarvak.app.ui.components.resolveCategoryColor
 import ir.sarvak.app.ui.components.resolveCategoryLabel
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 import ir.sarvak.app.util.MediaUtils
 import ir.sarvak.app.util.PersonLock
 import ir.sarvak.app.util.isLocked
@@ -158,7 +162,7 @@ private sealed class ContactSubPage {
 
     data object All : ContactSubPage() {
         override val id = "sys_all"
-        override val title = "همه آدم‌ها"
+        override val title = "همه اشخاص"
         override val subtitleSuffix = "نفر"
     }
 
@@ -205,7 +209,6 @@ private data class FolderRowItem(
 fun ContactsScreen(
     summaries: List<ContactSummary>,
     personTexts: Map<String, String> = emptyMap(),
-    contactTouches: Map<String, Long> = emptyMap(),
     customCategories: List<CustomContactCategory>,
     onCreateCustomCategory: (String, Int) -> String,
     onRenameCustomCategory: (key: String, newLabel: String, newColorIdx: Int) -> Unit = { _, _, _ -> },
@@ -253,13 +256,6 @@ fun ContactsScreen(
     val imeOpen = WindowInsets.ime.getBottom(density) > 0
     val hubListState = remember(savedScrollStates) { savedScrollStates.getOrPut("__hub__") { LazyListState() } }
 
-    if (activePage != null) {
-        BackHandler(enabled = navigationEnabled && !selecting) {
-            activePage = null
-            pageQuery = ""
-        }
-    }
-
     fun endSelecting() { selecting = false; picked = emptySet() }
     fun startSelecting(first: String? = null) {
         if (activePage == null) { pageQuery = ""; activePage = ContactSubPage.All }
@@ -272,10 +268,6 @@ fun ContactsScreen(
     LaunchedEffect(showPicking) { onSelectionModeChange(showPicking) }
     LaunchedEffect(activePage == null) { if (activePage == null) endSelecting() }
 
-    val recents = remember(summaries, contactTouches) {
-        summaries.map { it to maxOf(it.lastEntry?.createdAt ?: 0L, contactTouches[it.contact.uuid] ?: 0L) }
-            .filter { it.second > 0L }.sortedByDescending { it.second }.take(8)
-    }
     val categoryCounts = remember(summaries) {
         summaries.filter { it.contact.category.isNotBlank() }
             .groupingBy { it.contact.category }
@@ -285,7 +277,7 @@ fun ContactsScreen(
     // پوشه‌های دستهین (مطابق دقیق الگوی مینیمال iOS 26 Folders)
     val folderItems = remember(summaries.size, categoryCounts, customCategories) {
         val list = mutableListOf<FolderRowItem>()
-        list.add(FolderRowItem(page = null, title = "همه آدم‌ها", count = summaries.size, isCustom = false))
+        list.add(FolderRowItem(page = null, title = "همه اشخاص", count = summaries.size, isCustom = false))
 
         val customKeys = customCategories.map { it.key }.toSet()
         customCategories.forEach { cc ->
@@ -365,7 +357,7 @@ fun ContactsScreen(
     categoryToDelete?.let { key ->
         ConfirmDeleteDialog(
             title = "حذف دسته",
-            message = "دسته حذف می‌شود. آدم‌های داخل آن حذف نمی‌شوند.",
+            message = "دسته حذف می‌شود. اشخاص داخل آن حذف نمی‌شوند.",
             onConfirm = {
                 categoryToDelete = null
                 if ((activePage as? ContactSubPage.Category)?.key == key) activePage = null
@@ -376,11 +368,13 @@ fun ContactsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
-        AnimatedContent(
-            modifier = Modifier.clipToBounds(),
-            targetState = activePage,
-            transitionSpec = { notesPush(back = targetState == null) },
-            label = "contactsSubNav"
+        PushPages(
+            target = activePage, parent = null,
+            canGoBack = navigationEnabled && activePage != null && !selecting,
+            onBack = { activePage = null; pageQuery = "" },
+            label = "contactsSubNav",
+            spec = { following -> notesPush(back = targetState == null, followingFinger = following) },
+            modifier = Modifier.clipToBounds()
         ) { currentPage ->
             if (currentPage == null) {
                 // ===============================================================
@@ -452,8 +446,8 @@ fun ContactsScreen(
                                 ) {
                                     Text(
                                         text = if (editingCategories) "انجام شد" else "ویرایش",
-                                        fontFamily = Vazirmatn,
-                                        fontSize = 15.sp,
+                                        fontFamily = AppFont,
+                                        fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                         fontWeight = FontWeight.Medium,
                                         color = if (editingCategories) extra.noteText else MaterialTheme.colorScheme.onSurface
                                     )
@@ -467,7 +461,7 @@ fun ContactsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .imePadding()
+                            .imePaddingUnderCards()
                     ) {
                         val hubSwipe = rememberSwipeGroup(hubListState)
                         LazyColumn(
@@ -481,17 +475,17 @@ fun ContactsScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
-                            // تیتر بزرگ و تمیز سروک
+                            // عنوان صفحه
                             item(key = "large_title") {
-                                HubTitle("سروک", if (isCloudConnected) "متصل به فضای ابری" else "${PersianDate.toPersianDigits(summaries.size.toString())} نفر", Modifier.collapseTitle(hubListState))
+                                HubTitle("ارتباطات", null, Modifier.collapseTitle(hubListState))
                             }
 
                             if (hubQuery.isNotBlank()) {
                                 item(key = "search_hdr") {
                                     Text(
                                         text = "نتایج جستجو (${PersianDate.toPersianDigits(hubSearchResults.size.toString())})",
-                                        fontFamily = Vazirmatn,
-                                        fontSize = 15.sp,
+                                        fontFamily = AppFont,
+                                        fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                         fontWeight = FontWeight.SemiBold,
                                         color = extra.mutedText,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
@@ -529,8 +523,17 @@ fun ContactsScreen(
                                     }
                                     Spacer(Modifier.height(10.dp))
                                 }
+                                // «همه» عدد ندارد؛ شمارش ته همان فهرست است
+                                item(key = "all_people") {
+                                    HubCard {
+                                        HubRow(icon = NotesGlyphs.People, label = "همه اشخاص", count = null, onClick = {
+                                            if (!editingCategories) { pageQuery = ""; activePage = ContactSubPage.All }
+                                        })
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                }
                                 item(key = "folders_hdr") {
-                                    HubSectionHeader("همه دسته‌ها", foldersCollapsed) { foldersCollapsed = !foldersCollapsed }
+                                    HubSectionHeader("دسته‌ها", foldersCollapsed) { foldersCollapsed = !foldersCollapsed }
                                 }
 
                                 // کارت گروه اول: پوشه‌های دستهین (یکدست سفید، بدون شلوغی!)
@@ -541,11 +544,13 @@ fun ContactsScreen(
                                         exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 360f)) + fadeOut(tween(110))
                                     ) {
                                         HubCard {
-                                            folderItems.forEachIndexed { idx, item ->
+                                            // پرعضوترها بالا
+                                            val ranked = folderItems.filter { it.page != null }.sortedByDescending { it.count }
+                                            ranked.forEachIndexed { idx, item ->
                                                 HubRow(
                                                     icon = NotesGlyphs.Folder,
                                                     label = item.title,
-                                                    count = item.count,
+                                                    count = item.count.takeIf { it > 0 },
                                                     actions = item.customKey?.takeIf { editingCategories }?.let { key ->
                                                         {
                                                             Icon(NotesGlyphs.Compose, contentDescription = "ویرایش", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(48.dp).clickable { openEditCategory(key, item.title) }.padding(14.dp))
@@ -562,7 +567,7 @@ fun ContactsScreen(
                                                         }
                                                     }
                                                 )
-                                                if (idx < folderItems.lastIndex) {
+                                                if (idx < ranked.lastIndex) {
                                                     HubDivider()
                                                 }
                                             }
@@ -571,21 +576,6 @@ fun ContactsScreen(
                                     Spacer(Modifier.height(18.dp))
                                 }
 
-                                // دسترسی سریع به آخرین کسانی که با آن‌ها کاری ثبت، تماس یا پیامکی بوده
-                                if (recents.isNotEmpty()) {
-                                    item(key = "recent_hdr") { HubQuietHeader("آخرین ارتباط‌ها") }
-                                    items(recents.size, key = { "rc_${recents[it].first.contact.uuid}" }, contentType = { "contact_row" }) { idx ->
-                                        LazyGroupedContactRow(
-                                            recents[idx].first, customCategories, idx == 0, idx == recents.lastIndex,
-                                            onOpenContact, onTogglePinContact, onDeleteContact,
-                                            onLongClickContact = { peekContact = it },
-                                            swipeGroup = hubSwipe,
-                                            modifier = Modifier.animateItem(),
-                                            recentAt = recents[idx].second
-                                        )
-                                    }
-                                    item(key = "recent_gap") { Spacer(Modifier.height(18.dp)) }
-                                }
                             }
                         }
 
@@ -712,10 +702,10 @@ fun ContactsScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Text(
+                        if (selecting || currentPage != ContactSubPage.All) Text(
                             text = if (selecting) "روی هر نفر بزنید تا انتخاب شود" else "${PersianDate.toPersianDigits(pageFiltered.size.toString())} ${currentPage.subtitleSuffix}",
-                            fontFamily = Vazirmatn,
-                            fontSize = 16.sp, lineHeight = 21.sp,
+                            fontFamily = AppFont,
+                            fontSize = TypeSize.callout, lineHeight = TypeLine.callout,
                             color = extra.mutedText,
                             modifier = Modifier.padding(top = 2.dp)
                         )
@@ -739,7 +729,7 @@ fun ContactsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .imePadding(),
+                            .imePaddingUnderCards(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 116.dp),
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
@@ -782,6 +772,13 @@ fun ContactsScreen(
                                 )
                             }
                         }
+                        // شمارش همه، مثل مخاطبین اپل، ته فهرست
+                        if (currentPage == ContactSubPage.All && pageFiltered.isNotEmpty()) item(key = "page_count") {
+                            Text(
+                                "${PersianDate.toPersianDigits(pageFiltered.size.toString())} شخص", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText,
+                                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -805,7 +802,7 @@ fun ContactsScreen(
         }
         if (confirmPickedDelete) ConfirmDeleteDialog(
             title = "حذف ${PersianDate.toPersianDigits(picked.size.toString())} نفر",
-            message = "این آدم‌ها و هر چه برایشان ثبت کرده‌اید حذف می‌شوند.",
+            message = "این اشخاص و هر چه برایشان ثبت کرده‌اید حذف می‌شوند.",
             onConfirm = { confirmPickedDelete = false; onDeleteContacts(picked.toList()); endSelecting() },
             onDismiss = { confirmPickedDelete = false }
         )
@@ -857,8 +854,8 @@ fun ContactsScreen(
                         ContactAvatar(name = target.contact.name, colorIndex = target.contact.avatarColor, size = 34.dp, photoUri = target.contact.avatarUri)
                         Text(
                             text = target.contact.name,
-                            fontFamily = Vazirmatn,
-                            fontSize = 15.sp,
+                            fontFamily = AppFont,
+                            fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                             fontWeight = FontWeight.SemiBold,
                             color = monoInk,
                             maxLines = 1,
@@ -907,7 +904,7 @@ fun ContactsScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Icon(NotesGlyphs.Trash, contentDescription = null, tint = extra.red, modifier = Modifier.size(19.dp))
-                        Text("حذف", fontFamily = Vazirmatn, fontSize = 15.sp, color = extra.red)
+                        Text("حذف", fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.red)
                     }
                 }
             }
@@ -921,8 +918,8 @@ fun ContactsScreen(
                 Column(modifier = Modifier.padding(vertical = 6.dp)) {
                     Text(
                         text = cat.title,
-                        fontFamily = Vazirmatn,
-                        fontSize = 15.sp,
+                        fontFamily = AppFont,
+                        fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                         fontWeight = FontWeight.SemiBold,
                         color = monoInk,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -951,7 +948,7 @@ fun ContactsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("حذف دسته", fontFamily = Vazirmatn, fontSize = 15.sp, color = extra.red)
+                                Text("حذف دسته", fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.red)
                                 Icon(NotesGlyphs.Trash, contentDescription = null, tint = extra.red, modifier = Modifier.size(19.dp))
                             }
                         }
@@ -1050,8 +1047,8 @@ fun AppleGlassSearchBar(
                 if (query.isEmpty()) {
                     Text(
                         text = placeholder,
-                        fontFamily = Vazirmatn,
-                        fontSize = 17.sp,
+                        fontFamily = AppFont,
+                        fontSize = TypeSize.body, lineHeight = TypeLine.body,
                         fontWeight = FontWeight.Normal,
                         color = extra.mutedText,
                         maxLines = 1,
@@ -1088,7 +1085,7 @@ fun AppleGlassSearchBar(
 private fun HeaderPill(label: String, color: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
     LiquidGlassSurface(shape = RoundedCornerShape(999.dp), elevation = 5.dp, modifier = Modifier.height(45.dp).iosPressScale(pressedScale = 0.94f, onClick = onClick)) {
         Box(Modifier.height(45.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = color)
+            Text(label, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.Medium, color = color)
         }
     }
 }
@@ -1101,7 +1098,7 @@ private fun ContactsEmptyCard(message: String) {
         shape = RoundedCornerShape(22.dp),
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
     ) {
-        Text(message, fontFamily = Vazirmatn, fontSize = 15.sp, color = extra.mutedText, modifier = Modifier.padding(24.dp))
+        Text(message, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, modifier = Modifier.padding(24.dp))
     }
 }
 
@@ -1116,7 +1113,7 @@ private fun ContactsMenuRow(label: String, icon: ImageVector, tint: Color, onCli
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
-        Text(label, fontFamily = Vazirmatn, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -1136,7 +1133,6 @@ private fun LazyGroupedContactRow(
     onLongClickContact: ((ContactSummary) -> Unit)? = null,
     swipeGroup: SwipeGroup,
     modifier: Modifier = Modifier,
-    recentAt: Long? = null,
     picked: Boolean? = null,
     onPick: (String) -> Unit = {}
 ) {
@@ -1155,13 +1151,6 @@ private fun LazyGroupedContactRow(
         leading = SwipeAction(if (summary.contact.isPinned) "لغو سنجاق" else "سنجاق", Icons.Rounded.PushPin, extra.mediaOrange) { onTogglePin(currentUuid) }.takeIf { picked == null },
         trailing = SwipeAction("حذف", Icons.Rounded.Delete, extra.red) { onDeleteContact(currentUuid) }.takeIf { picked == null }
     ) {
-        if (recentAt != null) {
-            HubRecentRow(summary.contact.name, PersianDate.formatShortDate(recentAt), { onLongClickContact?.invoke(summary) }, { onOpenContact(currentUuid) }) {
-                ContactAvatar(name = summary.contact.name, colorIndex = summary.contact.avatarColor, size = 26.dp, photoUri = summary.contact.avatarUri)
-            }
-            if (!isLast) HorizontalDivider(thickness = 0.5.dp, color = extra.hairline, modifier = Modifier.align(Alignment.BottomCenter).padding(start = 52.dp))
-            return@SwipeRow
-        }
         AppleContactListRow(
             summary = summary,
             customCategories = customCategories,
@@ -1225,22 +1214,22 @@ private fun AppleContactListRow(
         Column(modifier = Modifier.weight(1f)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text(c.name, fontFamily = Vazirmatn, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(c.name, fontFamily = AppFont, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     PersonMarks(c)
                 }
-                if (last != null) Text(PersianDate.formatShortDate(last.createdAt), fontFamily = Vazirmatn, fontSize = 12.sp, color = extra.mutedText)
+                if (last != null) Text(PersianDate.formatShortDate(last.createdAt), fontFamily = AppFont, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
             }
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    preview, fontFamily = Vazirmatn, fontSize = 15.sp, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    preview, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
                     modifier = Modifier.weight(1f)
                 )
                 if (c.category.isNotBlank()) {
                     val lbl = resolveCategoryLabel(c.category, customCategories)
                     if (lbl.isNotBlank()) {
-                        Text(lbl, fontFamily = Vazirmatn, fontSize = 12.sp, color = extra.mutedText)
+                        Text(lbl, fontFamily = AppFont, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
                     }
                 }
             }
@@ -1269,11 +1258,11 @@ private fun AppleGalleryCard(summary: ContactSummary, onClick: () -> Unit, modif
                     else PersonMarks(c)
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(preview, fontFamily = Vazirmatn, fontSize = 15.sp, lineHeight = 22.sp, color = extra.bodyText, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Text(preview, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.bodyText, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(c.name, fontFamily = Vazirmatn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (last != null) PersianDate.formatShortDate(last.createdAt) else "", fontFamily = Vazirmatn, fontSize = 12.sp, color = extra.mutedText, style = MaterialTheme.typography.labelSmall.copy(textDirection = if (last == null && c.phone.isNotBlank()) TextDirection.Ltr else TextDirection.Rtl), maxLines = 1)
+        Text(c.name, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (last != null) PersianDate.formatShortDate(last.createdAt) else "", fontFamily = AppFont, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText, style = MaterialTheme.typography.labelSmall.copy(textDirection = if (last == null && c.phone.isNotBlank()) TextDirection.Ltr else TextDirection.Rtl), maxLines = 1)
     }
 }

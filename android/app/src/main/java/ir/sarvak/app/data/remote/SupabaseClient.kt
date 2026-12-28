@@ -102,7 +102,7 @@ class SupabaseClient {
                 full.contains("User already registered", ignoreCase = true) ->
                     "این ایمیل قبلاً ثبت‌نام شده است؛ از بخش ورود استفاده کنید."
                 full.contains("relation") && full.contains("does not exist", ignoreCase = true) ->
-                    "جداول سروک هنوز در Supabase ساخته نشده‌اند. ابتدا کد SQL را در SQL Editor اجرا کنید."
+                    "جداول Kin هنوز در Supabase ساخته نشده‌اند. ابتدا کد SQL را در SQL Editor اجرا کنید."
                 full.contains("Bucket not found", ignoreCase = true) ->
                     "باکت sarvak-media پیدا نشد. ابتدا کد SQL را در SQL Editor اجرا کنید."
                 full.isNotBlank() -> "$full (کد $code)"

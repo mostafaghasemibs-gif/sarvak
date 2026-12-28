@@ -21,8 +21,8 @@ android {
         applicationId = "ir.sarvak.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 43
-        versionName = "6.19.0"
+        versionCode = 54
+        versionName = "6.30.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -73,6 +73,11 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // مدل صدا خودش فشرده است؛ فشردن دوباره فقط باز شدنش را کند می‌کند
+    androidResources {
+        noCompress += "bin"
     }
 
     packaging {

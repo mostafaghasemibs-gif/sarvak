@@ -49,11 +49,14 @@ object CallNotice {
             val call = lastCall(app)
             if (call != null && call.id != prefs.lastCallId && System.currentTimeMillis() - call.endedAt < FRESH_MS) {
                 prefs.lastCallId = call.id
-                find(app, call.number)?.let { show(app, it, call.unanswered) }
+                find(app, call.number)?.takeIf(::wants)?.let { show(app, it, call.unanswered) }
                 return@withLock
             }
         }
     }
+
+    /** فقط کسی که کاربر خودش در پوشه‌ای گذاشته؛ برای بقیه‌ی مخاطبان گوشی اعلان نمی‌آید. */
+    fun wants(contact: ContactEntity): Boolean = contact.category.isNotBlank()
 
     fun find(app: SarvakApp, number: String): ContactEntity? {
         val phone = PhoneUtils.normalizePhone(number).let { if (it.length == 12 && it.startsWith("98")) "0" + it.substring(2) else it }
@@ -82,7 +85,7 @@ object CallNotice {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
                 NotificationChannel(CHANNEL, "بعد از تماس", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "باز کردن صفحه‌ی فرد در سروک، بعد از تماس با او"
+                    description = "باز کردن صفحه‌ی فرد در Kin، بعد از تماس با او"
                     setSound(null, null)
                     enableVibration(false)
                 }
@@ -99,7 +102,7 @@ object CallNotice {
             .setSmallIcon(R.drawable.ic_stat_note)
             .setColor(0xFFE5AF0A.toInt())
             .setContentTitle(if (unanswered) "تماس بی‌پاسخ از ${contact.name}" else "تماس با ${contact.name} تمام شد")
-            .setContentText("بزنید تا صفحه‌اش در سروک باز شود.")
+            .setContentText("بزنید تا صفحه‌اش در Kin باز شود.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setSilent(false)
             .setAutoCancel(true)

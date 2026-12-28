@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -47,9 +49,9 @@ fun SyncProgressOverlay(fraction: Float, label: String) {
                         progress = { shown }, modifier = Modifier.size(84.dp), strokeWidth = 7.dp,
                         color = extra.note, trackColor = extra.hairline, strokeCap = StrokeCap.Round
                     )
-                    Text("${PersianDate.toPersianDigits((shown * 100).toInt().toString())}٪", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("${PersianDate.toPersianDigits((shown * 100).toInt().toString())}٪", fontSize = TypeSize.subheading, lineHeight = TypeLine.subheading, fontWeight = FontWeight.Bold)
                 }
-                Text(label, fontSize = 14.sp, color = extra.mutedText, textAlign = TextAlign.Center)
+                Text(label, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, textAlign = TextAlign.Center)
             }
         }
     }

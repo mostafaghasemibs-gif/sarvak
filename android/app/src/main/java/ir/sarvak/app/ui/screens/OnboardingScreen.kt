@@ -1,5 +1,8 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.util.plainError
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,7 +74,7 @@ fun OnboardingScreen(
         scope.launch {
             requestCode(phone).fold(
                 { codeSent = true; code = ""; resendIn = 60 },
-                { error = it.message ?: "ارسال کد ناموفق بود." }
+                { error = plainError(it, "ارسال کد ناموفق بود.") }
             )
             busy = false
         }
@@ -86,7 +89,7 @@ fun OnboardingScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        val title = if (step == OnboardingStep.PERMISSIONS) "دسترسی‌ها" else "به سروک خوش آمدید"
+        val title = if (step == OnboardingStep.PERMISSIONS) "دسترسی‌ها" else "به Kin خوش آمدید"
         Text(title, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
         val primary = ButtonDefaults.buttonColors(containerColor = extra.note, contentColor = Color(0xFF1C1C1E))
         val wide = Modifier.fillMaxWidth().height(52.dp)
@@ -101,15 +104,15 @@ fun OnboardingScreen(
             ).forEach { (name, why) ->
                 Column(Modifier.fillMaxWidth()) {
                     Text(name, style = MaterialTheme.typography.titleMedium)
-                    Text(why, fontSize = 15.sp, color = extra.mutedText)
+                    Text(why, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText)
                 }
             }
-            Text("هر کدام را نخواهید، بعداً هنگام استفاده دوباره پرسیده می‌شود.", fontSize = 13.sp, color = extra.mutedText, textAlign = TextAlign.Center)
-            Button(onClick = onAllowAccess, colors = primary, shape = RoundedCornerShape(16.dp), modifier = wide) { Text("ادامه", fontSize = 17.sp) }
+            Text("هر کدام را نخواهید، بعداً هنگام استفاده دوباره پرسیده می‌شود.", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText, textAlign = TextAlign.Center)
+            Button(onClick = onAllowAccess, colors = primary, shape = RoundedCornerShape(16.dp), modifier = wide) { Text("ادامه", fontSize = TypeSize.body, lineHeight = TypeLine.body) }
         } else {
             Text(
                 if (codeSent) "کدی که پیامک شد را وارد کنید." else "برای ورود، شماره‌ی موبایل خود را بنویسید.",
-                fontSize = 15.sp, color = extra.mutedText, textAlign = TextAlign.Center
+                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -126,20 +129,20 @@ fun OnboardingScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
                 )
             }
-            error?.let { Text(it, color = extra.red, fontSize = 14.sp, textAlign = TextAlign.Center) }
+            error?.let { Text(it, color = extra.red, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, textAlign = TextAlign.Center) }
             Button(
                 onClick = {
                     if (!codeSent) send() else {
                         busy = true; error = null
                         scope.launch {
-                            verifyCode(phone, code).onFailure { error = it.message ?: "ورود ناموفق بود." }
+                            verifyCode(phone, code).onFailure { error = plainError(it, "ورود ناموفق بود.") }
                             busy = false
                         }
                     }
                 },
                 enabled = !busy && phone.trim().length >= 10 && (!codeSent || code.trim().length >= 5),
                 colors = primary, shape = RoundedCornerShape(16.dp), modifier = wide
-            ) { Text(if (busy) "لطفاً صبر کنید…" else if (codeSent) "ورود" else "دریافت کد", fontSize = 17.sp) }
+            ) { Text(if (busy) "لطفاً صبر کنید…" else if (codeSent) "ورود" else "دریافت کد", fontSize = TypeSize.body, lineHeight = TypeLine.body) }
             if (codeSent) {
                 TextButton(onClick = { send() }, enabled = !busy && resendIn == 0) {
                     Text(if (resendIn > 0) "ارسال دوباره تا ${PersianDate.toPersianDigits(resendIn.toString())} ثانیه" else "ارسال دوباره‌ی کد")

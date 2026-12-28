@@ -1,5 +1,12 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.theme.AppSpacing
+import ir.sarvak.app.ui.theme.AppTypography
+import androidx.compose.foundation.layout.heightIn
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
+import ir.sarvak.app.ui.components.PushPages
+import ir.sarvak.app.ui.components.imePaddingUnderCards
 import ir.sarvak.app.ui.components.PickCard
 import ir.sarvak.app.ui.components.NameCard
 import ir.sarvak.app.ui.components.CardTools
@@ -17,8 +24,6 @@ import ir.sarvak.app.ui.components.HubSectionHeader
 import ir.sarvak.app.ui.components.HubTitle
 import ir.sarvak.app.ui.components.HubDivider
 import ir.sarvak.app.ui.components.HubCard
-import ir.sarvak.app.ui.components.HubQuietHeader
-import ir.sarvak.app.ui.components.HubRecentRow
 import ir.sarvak.app.ui.components.HubRow
 import ir.sarvak.app.ui.components.rowPressColor
 import ir.sarvak.app.ui.components.rememberSwipeGroup
@@ -78,7 +83,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -171,7 +175,7 @@ import ir.sarvak.app.ui.components.collapseTitle
 import ir.sarvak.app.ui.components.noteTintColor
 import ir.sarvak.app.ui.theme.AvatarPalette
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 import ir.sarvak.app.util.MediaUtils
 import ir.sarvak.app.util.Ink
 import ir.sarvak.app.util.hidden
@@ -282,7 +286,7 @@ fun NotesBrowserScreen(
     val allTags = remember(notes) {
         notes.flatMap { it.entry.tagsCsv.split(",") }
             .map { it.trim() }
-            .filter { it.isNotEmpty() && !ir.sarvak.app.util.ActionLanes.isLaneTag(it) }
+            .filter { it.isNotEmpty() && !ir.sarvak.app.util.ActionLanes.isOwnTag(it) }
             .groupingBy { it }
             .eachCount()
             .entries
@@ -361,11 +365,13 @@ fun NotesBrowserScreen(
             modifier = Modifier
                 .fillMaxSize()
         ) {
-            AnimatedContent(
-                modifier = Modifier.clipToBounds(),
-                targetState = showFoldersHub,
-                transitionSpec = { notesPush(back = targetState) },
-                label = "notesHubToggle"
+            PushPages(
+                target = showFoldersHub, parent = true,
+                canGoBack = navigationEnabled && !showFoldersHub && !showMoreMenu && peekNote == null && !selectMode && !searching,
+                onBack = { query = ""; showFoldersHub = true },
+                label = "notesHubToggle",
+                spec = { following -> notesPush(back = targetState, followingFinger = following) },
+                modifier = Modifier.clipToBounds()
             ) { inHub ->
                 if (inHub) {
                     FoldersHubContent(
@@ -415,16 +421,7 @@ fun NotesBrowserScreen(
                         onOpenCloudSheet = onOpenCloudSheet,
                         onOpenContactsTab = onOpenContactsTab,
                         onOpenOverviewTab = onOpenOverviewTab,
-                        onOpenSettingsTab = onOpenSettingsTab,
-                        recentRow = { note, isFirst, isLast, group ->
-                            LazyGroupedNoteRow(
-                                note = note, isFirst = isFirst, isLast = isLast, isTrash = false, selectMode = false, selected = false,
-                                onToggleSelect = {}, onOpenNote = onOpenNote,
-                                onLongClickNote = { target, bounds -> peekAnchor = bounds; peekNote = target },
-                                onRestoreNote = {}, onDeleteForever = {}, swipeGroup = group,
-                                onTogglePin = onTogglePin, onDeleteNote = onDeleteNote, recent = true
-                            )
-                        }
+                        onOpenSettingsTab = onOpenSettingsTab
                     )
                 } else {
                     Box(modifier = Modifier.fillMaxSize().background(extra.groupedBg)) {
@@ -439,7 +436,7 @@ fun NotesBrowserScreen(
                         LaunchedEffect(searching) { noteListState.scrollToItem(0) }
                         LazyColumn(
                             state = noteListState,
-                            modifier = Modifier.fillMaxSize().imePadding(),
+                            modifier = Modifier.fillMaxSize().imePaddingUnderCards(),
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (searching) 6.dp else 69.dp, bottom = if (selectMode) 108.dp else 96.dp),
                             verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
@@ -484,14 +481,14 @@ fun NotesBrowserScreen(
                                     }
                                     Text(
                                         text = "${PersianDate.toPersianDigits(filtered.size.toString())} یادداشت",
-                                        fontFamily = Vazirmatn,
-                                        fontSize = 16.sp, lineHeight = 21.sp,
+                                        fontFamily = AppFont,
+                                        fontSize = TypeSize.callout, lineHeight = TypeLine.callout,
                                         color = listSecondary(),
                                         modifier = Modifier.padding(top = 2.dp)
                                     )
                                     if (isTrash && deletedNotes.isNotEmpty()) {
                                         TextButton(onClick = { confirmEmptyTrash = true }, contentPadding = PaddingValues(0.dp)) {
-                                            Text("خالی کردن سطل زباله", color = extra.red, fontSize = 13.sp)
+                                            Text("خالی کردن سطل زباله", color = extra.red, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote)
                                         }
                                     }
                                 }
@@ -715,8 +712,8 @@ fun NotesBrowserScreen(
                                 modifier = Modifier.fillMaxWidth().padding(top = 11.dp, start = 76.dp, end = 76.dp)
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(headerTitle, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-                                    Text("${PersianDate.toPersianDigits(filtered.size.toString())} یادداشت", fontSize = 14.sp, lineHeight = 19.sp, color = listSecondary())
+                                    Text(headerTitle, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("${PersianDate.toPersianDigits(filtered.size.toString())} یادداشت", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = listSecondary())
                                 }
                             }
                         Row(
@@ -740,8 +737,8 @@ fun NotesBrowserScreen(
                                     Box(modifier = Modifier.height(44.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                                         Text(
                                             if (selectedUuids.size == filtered.size) "لغو همه" else "انتخاب همه",
-                                            fontFamily = Vazirmatn,
-                                            fontSize = 15.sp,
+                                            fontFamily = AppFont,
+                                            fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -887,8 +884,8 @@ fun NotesBrowserScreen(
                 }
                 Text(
                     "مرتب‌سازی بر اساس",
-                    fontFamily = Vazirmatn,
-                    fontSize = 12.sp,
+                    fontFamily = AppFont,
+                    fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
                     color = extra.mutedText,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -901,8 +898,8 @@ fun NotesBrowserScreen(
                 HorizontalDivider(thickness = 0.5.dp, color = extra.hairline, modifier = Modifier.padding(vertical = 4.dp))
                 Text(
                     "حالت نمایش",
-                    fontFamily = Vazirmatn,
-                    fontSize = 12.sp,
+                    fontFamily = AppFont,
+                    fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
                     color = extra.mutedText,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -930,7 +927,7 @@ fun NotesBrowserScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .imePadding()
+                    .imePaddingUnderCards()
                     .padding(horizontal = 28.dp, vertical = 12.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1017,35 +1014,22 @@ fun NotesBrowserScreen(
         )
     }
 
-    if (confirmBatchDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmBatchDelete = false },
-            title = { Text("حذف یادداشت‌ها") },
-            text = { Text("${PersianDate.toPersianDigits(selectedUuids.size.toString())} یادداشت به حذف‌شده‌های اخیر منتقل می‌شود.") },
-            confirmButton = {
-                TextButton(enabled = selectedUuids.isNotEmpty(), onClick = {
-                    onBatchDelete(selectedUuids)
-                    confirmBatchDelete = false
-                    finishSelection()
-                }) { Text("حذف", color = extra.red) }
-            },
-            dismissButton = { TextButton(onClick = { confirmBatchDelete = false }) { Text("انصراف") } }
-        )
-    }
+    if (confirmBatchDelete) ConfirmDeleteDialog(
+        "حذف یادداشت‌ها", "${PersianDate.toPersianDigits(selectedUuids.size.toString())} یادداشت به حذف‌شده‌های اخیر منتقل می‌شود.",
+        onConfirm = { if (selectedUuids.isNotEmpty()) onBatchDelete(selectedUuids); confirmBatchDelete = false; finishSelection() },
+        onDismiss = { confirmBatchDelete = false }
+    )
 
     deletingFolder?.let { folder ->
-        AlertDialog(
-            onDismissRequest = { deletingFolder = null },
-            title = { Text("حذف پوشه") },
-            text = { Text("پوشهٔ «${folder.name}» حذف می‌شود. یادداشت‌های آن در همه یادداشت‌ها باقی می‌مانند.") },
-            confirmButton = { TextButton(onClick = { onDeleteFolder(folder.uuid); deletingFolder = null }) { Text("حذف", color = extra.red) } },
-            dismissButton = { TextButton(onClick = { deletingFolder = null }) { Text("انصراف") } }
+        ConfirmDeleteDialog(
+            "حذف پوشه", "پوشهٔ «${folder.name}» حذف می‌شود. یادداشت‌های آن در همه یادداشت‌ها باقی می‌مانند.",
+            onConfirm = { onDeleteFolder(folder.uuid); deletingFolder = null }, onDismiss = { deletingFolder = null }
         )
     }
 
     moveTargetUuids?.let { uuids ->
-        PickCard("به کدام پوشه برود؟", folders.map { it.name }, -1, onDismiss = { moveTargetUuids = null }) {
-            onMoveNotesToFolder(uuids, folders[it].uuid)
+        PickCard("به کدام پوشه برود؟", listOf("بدون پوشه") + folders.map { it.name }, -1, onDismiss = { moveTargetUuids = null }) {
+            onMoveNotesToFolder(uuids, if (it == 0) null else folders[it - 1].uuid)
             moveTargetUuids = null
             selectMode = false
             selectedUuids = emptySet()
@@ -1097,18 +1081,13 @@ private fun FoldersHubContent(
     onOpenContactsTab: () -> Unit,
     onOpenOverviewTab: () -> Unit,
     onOpenSettingsTab: () -> Unit,
-    recentRow: @Composable (note: NoteWithMeta, isFirst: Boolean, isLast: Boolean, group: SwipeGroup) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extra = LocalSarvakColors.current
     val yellow = extra.note
     var tagsCollapsed by remember { mutableStateOf(false) }
 
-    val recents = remember(notes) {
-        notes.filter { it.entry.type == EntryType.NOTE }.sortedByDescending { it.entry.updatedAt }.take(8)
-    }
     val folderListState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val recentSwipe = rememberSwipeGroup(folderListState)
     LazyColumn(
         state = folderListState,
         modifier = modifier.fillMaxSize().background(extra.groupedBg),
@@ -1145,8 +1124,8 @@ private fun FoldersHubContent(
                         Box(modifier = Modifier.height(45.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 text = if (editingFolders) "انجام شد" else "ویرایش",
-                                fontFamily = Vazirmatn,
-                                fontSize = 15.sp,
+                                fontFamily = AppFont,
+                                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                 fontWeight = FontWeight.Medium,
                                 color = if (editingFolders) extra.noteText else MaterialTheme.colorScheme.onSurface
                             )
@@ -1157,13 +1136,19 @@ private fun FoldersHubContent(
         }
 
         item {
-            HubTitle("پوشه‌ها", "${PersianDate.toPersianDigits(notes.size.toString())} یادداشت", Modifier.collapseTitle(folderListState, index = 1))
+            HubTitle("یادداشت‌ها", null, Modifier.collapseTitle(folderListState, index = 1))
+        }
+
+        // «همه» عدد ندارد و جدا از پوشه‌هاست
+        item {
+            HubCard { HubRow(icon = NotesGlyphs.Note, label = "همه یادداشت‌ها", count = null, onClick = { onSelectSmart(SmartCategory.ALL) }) }
+            Spacer(Modifier.height(8.dp))
         }
 
         // بخش باز/بسته‌شونده همه پوشه‌ها (دقیقاً مطابق Apple Notes Folders و صفحه مخاطبان)
         item {
             HubSectionHeader(
-                title = "همه پوشه‌ها",
+                title = "پوشه‌ها",
                 collapsed = collapsedFolders,
                 onToggle = onToggleFoldersCollapse
             )
@@ -1175,20 +1160,16 @@ private fun FoldersHubContent(
                 exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 360f)) + fadeOut(tween(120))
             ) {
                 HubCard {
-                    HubRow(
-                        icon = NotesGlyphs.Folder,
-                        label = "همه یادداشت‌ها",
-                        count = notes.size,
-                        onClick = { onSelectSmart(SmartCategory.ALL) }
-                    )
-                    if (folders.isNotEmpty()) HubDivider()
-                    folders.forEachIndexed { idx, f ->
-                        val cnt = notes.count { it.entry.folderUuid == f.uuid }
+                    // پرعضوترها بالا
+                    val counts = notes.groupingBy { it.entry.folderUuid }.eachCount()
+                    val ranked = folders.sortedByDescending { counts[it.uuid] ?: 0 }
+                    ranked.forEachIndexed { idx, f ->
+                        val cnt = counts[f.uuid] ?: 0
                         val isCustom = !f.uuid.startsWith("folder-")
                         HubRow(
                             icon = NotesGlyphs.Folder,
                             label = f.name,
-                            count = cnt,
+                            count = cnt.takeIf { it > 0 },
                             onLongClick = { onRenameFolderClick(f) },
                             actions = if (!editingFolders) null else ({
                                 Icon(NotesGlyphs.Compose, contentDescription = "تغییر نام", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(48.dp).clickable { onRenameFolderClick(f) }.padding(14.dp))
@@ -1196,7 +1177,7 @@ private fun FoldersHubContent(
                             }),
                             onClick = { if (editingFolders) onRenameFolderClick(f) else onSelectFolder(f.uuid) }
                         )
-                        if (idx < folders.lastIndex) HubDivider()
+                        if (idx < ranked.lastIndex) HubDivider()
                     }
                     listOf(
                         SmartCategory.MEDIA to notes.count { it.entry.mediaType == "image" || it.entry.mediaType == "audio" },
@@ -1204,19 +1185,11 @@ private fun FoldersHubContent(
                         SmartCategory.TRASH to deletedCount
                     ).filter { (cat, count) -> count > 0 || cat == SmartCategory.TRASH }.forEach { (cat, count) ->
                         HubDivider()
-                        HubRow(cat.icon, cat.label, count) { onSelectSmart(cat) }
+                        HubRow(cat.icon, cat.label, count.takeIf { it > 0 }) { onSelectSmart(cat) }
                     }
                 }
             }
             Spacer(Modifier.height(18.dp))
-        }
-
-        if (recents.isNotEmpty()) {
-            item(key = "recent_hdr") { HubQuietHeader("یادداشت‌های اخیر") }
-            items(recents.size, key = { "rn_${recents[it].entry.uuid}" }, contentType = { "note" }) { idx ->
-                recentRow(recents[idx], idx == 0, idx == recents.lastIndex, recentSwipe)
-            }
-            item(key = "recent_gap") { Spacer(Modifier.height(18.dp)) }
         }
 
         // بخش باز/بسته‌شونده برچسب‌ها (FlowRow داخل کارت سفید ۲۱dp مطابق دقیق تصویر 5oloqr.png)
@@ -1253,8 +1226,8 @@ private fun FoldersHubContent(
                             ) {
                                 Text(
                                     text = "همه برچسب‌ها",
-                                    fontFamily = Vazirmatn,
-                                    fontSize = 15.sp,
+                                    fontFamily = AppFont,
+                                    fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
@@ -1270,8 +1243,8 @@ private fun FoldersHubContent(
                                 ) {
                                     Text(
                                         text = "#$tag",
-                                        fontFamily = Vazirmatn,
-                                        fontSize = 15.sp,
+                                        fontFamily = AppFont,
+                                        fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
@@ -1303,8 +1276,7 @@ private fun LazyGroupedNoteRow(
     swipeGroup: SwipeGroup,
     onTogglePin: (EntryEntity) -> Unit,
     onDeleteNote: (EntryEntity) -> Unit,
-    modifier: Modifier = Modifier,
-    recent: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     val extra = LocalSarvakColors.current
     val current by rememberUpdatedState(note)
@@ -1324,16 +1296,6 @@ private fun LazyGroupedNoteRow(
         leading = if (canSwipe) SwipeAction(if (note.entry.isPinned) "لغو" else "سنجاق", Icons.Rounded.PushPin, extra.mediaOrange) { onTogglePin(current.entry) } else null,
         trailing = if (canSwipe) SwipeAction("حذف", Icons.Rounded.Delete, extra.red) { onDeleteNote(current.entry) } else null
     ) {
-        if (recent) {
-            val e = note.entry
-            val title = remember(e) { if (e.hidden) "یادداشت قفل‌شده" else RichNoteUtils.extractTitleAndPreview(e).first }
-            HubRecentRow(
-                title, PersianDate.formatShortDate(e.updatedAt),
-                onLongClick = { onLongClickNote(note, place[0]?.takeIf { it.isAttached }?.boundsInRoot()) }, onClick = { onOpenNote(e) }
-            ) { Icon(if (e.hidden) NotesGlyphs.Lock else NotesGlyphs.Note, contentDescription = null, tint = extra.mutedText, modifier = Modifier.size(19.dp)) }
-            if (!isLast) HorizontalDivider(thickness = 0.5.dp, color = extra.hairline, modifier = Modifier.align(Alignment.BottomCenter).padding(start = 52.dp))
-            return@SwipeRow
-        }
         AppleNoteListRow(
             note = note,
             isTrash = isTrash,
@@ -1351,7 +1313,7 @@ private fun LazyGroupedNoteRow(
             HorizontalDivider(
                 thickness = 0.75.dp,
                 color = extra.hairline,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(start = if (selectMode) 62.dp else 28.dp, end = 16.dp)
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = if (selectMode) 50.dp else AppSpacing.listRowHorizontal, end = AppSpacing.listRowHorizontal)
             )
         }
     }
@@ -1408,7 +1370,8 @@ private fun AppleNoteListRow(
                 onLongClick = onLongClick,
                 onClick = onClick
             )
-            .padding(start = 28.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            .heightIn(min = AppSpacing.listRowMin)
+            .padding(horizontal = AppSpacing.listRowHorizontal, vertical = AppSpacing.listRowVertical),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
     ) {
@@ -1420,14 +1383,12 @@ private fun AppleNoteListRow(
             SelectMark(selected, Modifier.padding(end = 12.dp))
         }
 
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (e.hidden) Icon(NotesGlyphs.Lock, contentDescription = null, tint = extra.note, modifier = Modifier.size(14.dp))
                 Text(
                     text = title,
-                    fontFamily = Vazirmatn,
-                    fontSize = 17.sp, lineHeight = 23.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTypography.noteListTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1436,15 +1397,14 @@ private fun AppleNoteListRow(
             Text(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(color = secondary)) {
-                        append(dateOrTime)
+                        withStyle(SpanStyle(fontSize = TypeSize.listDate)) { append(dateOrTime) }
                         if (singleLinePreview.isNotEmpty()) {
                             append("  ")
                             append(singleLinePreview)
                         }
                     }
                 },
-                fontFamily = Vazirmatn,
-                fontSize = 15.5.sp, lineHeight = 21.sp,
+                style = AppTypography.noteListPreview,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = if (e.hidden) Modifier.blur(4.dp) else Modifier
@@ -1453,8 +1413,8 @@ private fun AppleNoteListRow(
                 Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = secondary, modifier = Modifier.size(17.dp))
                 Text(
                     text = note.folderName.ifBlank { "یادداشت‌ها" },
-                    fontFamily = Vazirmatn,
-                    fontSize = 15.sp, lineHeight = 20.sp,
+                    fontFamily = AppFont,
+                    fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                     color = secondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1465,7 +1425,7 @@ private fun AppleNoteListRow(
                 }
                 if (e.type == EntryType.DEAL && e.amount != null) {
                     Spacer(Modifier.width(4.dp))
-                    Text(PersianDate.formatMoney(e.amount), fontSize = 11.sp, color = extra.deal)
+                    Text(PersianDate.formatMoney(e.amount), fontSize = TypeSize.caption2, lineHeight = TypeLine.caption2, color = extra.deal)
                 }
             }
         }
@@ -1525,14 +1485,14 @@ private fun CompactNoteItemRow(
         if (e.hidden) Icon(NotesGlyphs.Lock, contentDescription = null, tint = extra.note, modifier = Modifier.size(14.dp))
         Text(
             text = title,
-            fontFamily = Vazirmatn,
-            fontSize = 17.sp, lineHeight = 24.sp,
+            fontFamily = AppFont,
+            fontSize = TypeSize.body, lineHeight = TypeLine.body,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Text(PersianDate.formatShortDate(e.updatedAt), fontSize = 13.sp, color = extra.mutedText)
+        Text(PersianDate.formatShortDate(e.updatedAt), fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText)
         if (isTrash) {
             Icon(Icons.Rounded.Restore, contentDescription = "بازیابی", tint = extra.feedback, modifier = Modifier.size(18.dp).clickable(onClick = onRestore))
             Icon(Icons.Rounded.DeleteForever, contentDescription = "حذف", tint = extra.red, modifier = Modifier.size(18.dp).clickable(onClick = onDeleteForever))
@@ -1594,12 +1554,12 @@ private fun GalleryNoteTile(
                             modifier = Modifier.size(16.dp)
                         )
                     }
-                    Text(title, fontFamily = Vazirmatn, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(
                     preview.replace("\n", " "),
-                    fontFamily = Vazirmatn,
-                    fontSize = 12.sp,
+                    fontFamily = AppFont,
+                    fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
                     color = extra.mutedText,
                     maxLines = if (bitmap != null || ink.isNotEmpty()) 2 else 4,
                     overflow = TextOverflow.Ellipsis,
@@ -1607,7 +1567,7 @@ private fun GalleryNoteTile(
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(PersianDate.formatShortDate(e.updatedAt), fontSize = 12.sp, color = extra.mutedText)
+                Text(PersianDate.formatShortDate(e.updatedAt), fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
                 if (isTrash) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.Restore, contentDescription = null, tint = extra.feedback, modifier = Modifier.size(16.dp).clickable(onClick = onRestore))
@@ -1655,7 +1615,7 @@ private fun BrowserPopoverRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(label, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        Text(label, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
 
@@ -1670,7 +1630,7 @@ private fun BrowserPopoverTextRow(label: String, bold: Boolean, onClick: () -> U
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
             if (bold) Icon(Icons.Rounded.Check, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp))
         }
-        Text(text = label, fontSize = 16.sp, color = ink, maxLines = 1)
+        Text(text = label, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = ink, maxLines = 1)
     }
 }
 
@@ -1691,7 +1651,7 @@ private fun BatchDockButton(
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Icon(icon, contentDescription = label, tint = tint.copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(18.dp))
-        Text(label, fontFamily = Vazirmatn, fontSize = 13.sp, color = tint.copy(alpha = if (enabled) 1f else 0.35f))
+        Text(label, fontFamily = AppFont, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = tint.copy(alpha = if (enabled) 1f else 0.35f))
     }
 }
 
@@ -1711,4 +1671,4 @@ private fun bucketLabelForDate(millis: Long): String {
 /** رنگ خاکستری متن فرعی فهرست، مثل iOS. */
 @Composable
 private fun listSecondary(): Color =
-    if (LocalSarvakColors.current.groupedBg == Color(0xFF000000)) Color(0xFF98989F) else Color(0xFF7C7C80)
+    if (LocalSarvakColors.current.groupedBg == Color(0xFF000000)) Color(0xFFAEAEB2) else Color(0xFF636366)

@@ -1,5 +1,18 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.AltRoute
+import androidx.compose.material.icons.rounded.Refresh
+import ir.sarvak.app.util.Meeting
+import ir.sarvak.app.util.Outcomes
+import ir.sarvak.app.util.OutcomeKind
+import ir.sarvak.app.util.Outcome
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -162,12 +175,12 @@ fun BalanceCard(name: String, balance: ContactBalance, onDismiss: () -> Unit, on
     val extra = LocalSarvakColors.current
     GlassCard(onLeave = onDismiss) {
         CardHeader(Icons.Rounded.Paid, "حساب شما با $name")
-        Text(balanceText(balance), fontSize = 22.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(balanceText(balance), fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
         Column {
             listOf("پول دادم" to balance.paidTotal, "پول گرفتم" to balance.receivedTotal).forEach { (label, sum) ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp)) {
-                    Text(label, fontSize = 15.sp, color = extra.mutedText, modifier = Modifier.weight(1f))
-                    Text(PersianDate.formatMoney(sum), fontSize = 15.sp)
+                    Text(label, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, modifier = Modifier.weight(1f))
+                    Text(PersianDate.formatMoney(sum), fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary)
                 }
             }
         }
@@ -175,22 +188,62 @@ fun BalanceCard(name: String, balance: ContactBalance, onDismiss: () -> Unit, on
     }
 }
 
-/** نتیجه‌ی یک پیگیری: یا تمام شده، یا بعداً. */
+private enum class OutcomeStep { MAIN, AGAIN, OTHER, OTHER_WHEN }
+
+/** نتیجه‌ی یک پیگیری؛ «انجام شد» با یک لمس، و سه راه برای وقتی که کار تمام نشده است. */
 @Composable
-fun OutcomeCard(title: String, isDeal: Boolean, onDismiss: () -> Unit, onOutcome: (done: Boolean, remindAt: Long?, result: String) -> Unit) {
+fun OutcomeCard(entry: EntryEntity, title: String, onDismiss: () -> Unit, onOutcome: (Outcome) -> Unit) {
+    val extra = LocalSarvakColors.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val haptics = LocalHapticFeedback.current
     var result by remember { mutableStateOf("") }
-    var later by remember { mutableStateOf(false) }
-    val options = remember { FollowUps.snoozeOptions(System.currentTimeMillis()) }
-    GlassCard(onLeave = { if (later) later = false else onDismiss() }) {
-        if (later) {
-            CardQuestion("کی دوباره یادآوری شود؟")
-            CardPills(options.map { it.first }, -1) { onOutcome(false, options[it].second, result) }
-        } else {
-            Text(title, fontSize = 20.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, modifier = Modifier.padding(horizontal = 4.dp))
-            CardField(result, "نتیجه چه شد؟ (اختیاری)", "نتیجه", maxLines = 4) { result = it }
-            CardTools(enabled = true, onDone = { onOutcome(true, null, result) }, label = if (isDeal) "تسویه شد" else "انجام شد") {
-                CardTool(Icons.Outlined.Schedule, "یادآوری بعدی", "بعداً", on = false) { keyboard?.hide(); later = true }
+    var next by remember { mutableStateOf("") }
+    var step by remember { mutableStateOf(OutcomeStep.MAIN) }
+    val now = remember { System.currentTimeMillis() }
+    val options = remember { FollowUps.snoozeOptions(now) }
+    val isDeal = entry.type == EntryType.DEAL
+    val isMeeting = Meeting.isMeeting(entry)
+    fun go(to: OutcomeStep) { keyboard?.hide(); step = to }
+    GlassCard(onLeave = { step = when (step) { OutcomeStep.MAIN -> { onDismiss(); step }; OutcomeStep.OTHER_WHEN -> OutcomeStep.OTHER; else -> OutcomeStep.MAIN } }) {
+        val send = rememberCardSend()
+        fun finish(out: Outcome) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); if (out.at != null || out.kind == OutcomeKind.OTHER_WAY) send(); onOutcome(out) }
+        when (step) {
+            OutcomeStep.MAIN -> {
+                Column(Modifier.padding(horizontal = 4.dp)) {
+                    Text(title, fontSize = TypeSize.heading2, lineHeight = TypeLine.heading2, fontWeight = FontWeight.SemiBold, maxLines = 3)
+                    val sofar = Outcomes.label(entry)
+                    if (sofar.isNotEmpty()) Text(sofar, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText)
+                }
+                CardField(result, "چه شد؟ (اختیاری)", "نتیجه", maxLines = 4) { result = it }
+                Box(
+                    Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(999.dp)).background(extra.note)
+                        .clickable { finish(Outcome(OutcomeKind.DONE, result = result)) },
+                    contentAlignment = Alignment.Center
+                ) { Text(if (isDeal) "تسویه شد" else "انجام شد", fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, color = onAccent()) }
+                Column {
+                    CardLink(if (isMeeting) "ماند برای وقتی دیگر" else "دوباره پیگیری می‌کنم", icon = Icons.Rounded.Refresh) { go(OutcomeStep.AGAIN) }
+                    if (entry.type == EntryType.ACTION) CardLink("از راه دیگری پیگیری می‌کنم", icon = Icons.Rounded.AltRoute) { go(OutcomeStep.OTHER) }
+                    if (!isDeal) CardLink(if (isMeeting) "برگزار نشد" else "به نتیجه نرسید", icon = Icons.Rounded.RemoveCircleOutline) { finish(Outcome(OutcomeKind.NO_RESULT, result = result)) }
+                }
+            }
+            OutcomeStep.AGAIN -> {
+                CardQuestion("کی دوباره پیگیری شود؟")
+                CardPills(options.map { it.first }, -1) { finish(Outcome(OutcomeKind.AGAIN, options[it].second, result)) }
+            }
+            OutcomeStep.OTHER -> {
+                CardQuestion("این بار چه کار می‌کنید؟")
+                CardField(next, "مثلاً حضوری سر بزنم", "راه تازه", big = true, maxLines = 4, autofocus = true, onDone = { if (next.isNotBlank()) go(OutcomeStep.OTHER_WHEN) }) { next = it }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Box(
+                        Modifier.height(46.dp).clip(RoundedCornerShape(999.dp)).background(if (next.isNotBlank()) extra.note else extra.mutedText.copy(alpha = 0.18f))
+                            .clickable(enabled = next.isNotBlank()) { go(OutcomeStep.OTHER_WHEN) }.padding(horizontal = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text("بعدی", fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, color = if (next.isNotBlank()) onAccent() else extra.mutedText) }
+                }
+            }
+            OutcomeStep.OTHER_WHEN -> {
+                CardQuestion("کی یادآوری شود؟")
+                CardPills(options.map { it.first } + "بدون زمان", -1) { finish(Outcome(OutcomeKind.OTHER_WAY, options.getOrNull(it)?.second, result, next)) }
             }
         }
     }
@@ -234,8 +287,8 @@ fun GoalCard(
                 if (data.keyResults.isNotEmpty()) Column {
                     data.keyResults.forEach { kr ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(kr.title, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.weight(1f))
-                            if (!isNew) Text("${PersianDate.toPersianDigits(kr.progress.toString())}٪", fontSize = 14.sp, color = extra.mutedText)
+                            Text(kr.title, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, modifier = Modifier.weight(1f))
+                            if (!isNew) Text("${PersianDate.toPersianDigits(kr.progress.toString())}٪", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText)
                         }
                         // تازه‌ها از صفر شروع می‌شوند؛ پیشرفت را بعداً در ویرایش جلو می‌برند
                         if (!isNew) Slider(
@@ -257,7 +310,7 @@ fun GoalCard(
                 if (data.keyResults.isNotEmpty()) Column {
                     data.keyResults.forEach { kr ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(kr.title, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.weight(1f))
+                            Text(kr.title, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, modifier = Modifier.weight(1f))
                             Box(Modifier.size(44.dp).clip(CircleShape).clickable { data = data.copy(keyResults = data.keyResults.filterNot { it.id == kr.id }) }, contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.Close, contentDescription = "برداشتن ${kr.title}", tint = extra.mutedText, modifier = Modifier.size(17.dp))
                             }
@@ -319,7 +372,7 @@ fun PickCard(title: String, labels: List<String>, chosen: Int, extraLabel: Strin
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).semantics { selected = i == chosen }.clickable { onPick(i) }.padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(label, fontSize = 17.sp, fontWeight = if (i == chosen) FontWeight.SemiBold else FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = if (i == chosen) FontWeight.SemiBold else FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                     if (i == chosen) Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = extra.note, modifier = Modifier.size(21.dp))
                 }
             }

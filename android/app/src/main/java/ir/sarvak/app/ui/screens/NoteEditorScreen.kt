@@ -1,5 +1,15 @@
 package ir.sarvak.app.ui.screens
 
+import androidx.compose.material.icons.rounded.ArrowUpward
+import ir.sarvak.app.speech.Dictation
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.rememberUpdatedState
+import ir.sarvak.app.ui.theme.AppSpacing
+import ir.sarvak.app.ui.theme.AppTypography
+import androidx.compose.foundation.layout.wrapContentWidth
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import ir.sarvak.app.ui.components.PickCard
 import ir.sarvak.app.ui.components.ColorDots
 import ir.sarvak.app.ui.components.CardPills
@@ -178,11 +188,21 @@ import ir.sarvak.app.ui.components.iosPressClickable
 import ir.sarvak.app.ui.components.iosPressScale
 import ir.sarvak.app.ui.components.noteTintColor
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 import ir.sarvak.app.util.InlineStyleKind
 import ir.sarvak.app.util.MathEvaluator
 import ir.sarvak.app.ui.components.InkPad
 import ir.sarvak.app.ui.components.InkView
+import ir.sarvak.app.ui.components.InkPage
+import ir.sarvak.app.util.InkKey
+import ir.sarvak.app.util.InkLayer
+import ir.sarvak.app.util.InkSelect
+import ir.sarvak.app.util.InkStroke
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import ir.sarvak.app.util.Ink
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -210,6 +230,7 @@ fun NoteEditorScreen(
     autoSaveEnabled: Boolean = true,
     isRecordingVoice: Boolean,
     recordingSeconds: Int,
+    onNeedMic: (then: () -> Unit) -> Unit = {},
     onBack: (updated: EntryEntity) -> Unit,
     onSave: (updated: EntryEntity) -> Unit,
     onNewNote: () -> Unit = {},
@@ -266,7 +287,13 @@ fun NoteEditorScreen(
         entry.title.isBlank() && entry.content.isBlank() && entry.mediaUuid == null && entry.richJson.isNullOrBlank()
     }
     var explicitEditing by remember(entry.uuid) { mutableStateOf(isBrandNewEntry) }
-    val isEditingMode = explicitEditing || imeVisible || isRecordingVoice
+    val dictation = remember { Dictation(context) }
+    var dictationSpot by remember(entry.uuid) { mutableStateOf<DictationSpot?>(null) }
+    // پس از پایان، «بازگردانی» کنار یادداشت می‌ماند تا نوشته‌ی اشتباه با یک لمس پاک شود
+    var justDictated by remember(entry.uuid) { mutableStateOf(false) }
+    var dictatedId by remember(entry.uuid) { mutableStateOf<String?>(null) }
+    val dictationView = remember { BringIntoViewRequester() }
+    val isEditingMode = explicitEditing || imeVisible || isRecordingVoice || dictationSpot != null
 
     // تاریخچه Undo / Redo
     val undoStack = remember(entry.uuid) { mutableStateListOf<List<RichBlock>>() }
@@ -285,7 +312,10 @@ fun NoteEditorScreen(
     var showFolderSheet by remember { mutableStateOf(false) }
     var showAttachSheet by remember { mutableStateOf(false) }
     var showColorSheet by remember { mutableStateOf(false) }
-    var inkId by remember(entry.uuid) { mutableStateOf<String?>(null) }
+    var inking by remember(entry.uuid) { mutableStateOf(false) }
+    val spots = remember(entry.uuid) { HashMap<String, Pair<Float, Float>>() }
+    val sheet = remember(entry.uuid) { arrayOfNulls<LayoutCoordinates>(1) }
+    fun Modifier.spot(id: String) = onGloballyPositioned { val y = it.positionInParent().y; spots[id] = y to y + it.size.height }
     var showTypeSheet by remember { mutableStateOf(false) }
     var lightboxPath by remember { mutableStateOf<String?>(null) }
     var saveTick by remember { mutableIntStateOf(0) }
@@ -316,7 +346,7 @@ fun NoteEditorScreen(
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (pullDownPx.value > 0f) {
-                    pullDownPx.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 360f))
+                    pullDownPx.animateTo(0f, spring(dampingRatio = 0.92f, stiffness = 360f))
                 }
                 return Velocity.Zero
             }
@@ -354,7 +384,8 @@ fun NoteEditorScreen(
     }
 
     fun performUndo() {
-        if (undoStack.isEmpty()) return
+        if (undoStack.isEmpty() || dictationSpot != null) return
+        justDictated = false
         redoStack.add(blocks)
         blocks = undoStack.removeAt(undoStack.lastIndex)
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -362,7 +393,7 @@ fun NoteEditorScreen(
     }
 
     fun performRedo() {
-        if (redoStack.isEmpty()) return
+        if (redoStack.isEmpty() || dictationSpot != null) return
         undoStack.add(blocks)
         blocks = redoStack.removeAt(redoStack.lastIndex)
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -476,27 +507,44 @@ fun NoteEditorScreen(
         saveTick++
     }
 
-    /** کاغذ خالی چیزی به یادداشت اضافه نمی‌کند؛ با اولین خط ساخته و با پاک شدن آخرین خط برداشته می‌شود. */
-    fun putInk(id: String, ink: String) {
-        val at = blocks.indexOfFirst { it.id == id }
-        blocks = when {
-            at >= 0 && ink.isEmpty() -> blocks.filterIndexed { i, _ -> i != at }.ifEmpty { listOf(RichBlock()) }
-            at >= 0 -> blocks.toMutableList().also { it[at] = it[at].copy(ink = ink) }
-            ink.isEmpty() -> blocks
-            else -> blocks.toMutableList().also {
-                val spot = (focusedBlockIndex() + 1).coerceIn(0, it.size)
-                it.add(spot, RichBlock(id = id, type = RichBlockType.DRAWING, ink = ink))
-                if (spot == it.lastIndex) it.add(RichBlock())
-            }
-        }
-        saveTick++
-    }
-
-    fun openInk(id: String = java.util.UUID.randomUUID().toString()) {
-        pushUndoSnapshot(blocks)
+    fun openInk() {
         focusManager.clearFocus()
         keyboardController?.hide()
-        inkId = id
+        showStyleBar = false
+        showAttachSheet = false
+        inking = true
+    }
+
+    var liftedInk by remember(entry.uuid) { mutableStateOf<Set<InkKey>>(emptySet()) }
+    val inkPage = remember(entry.uuid) {
+        object : InkPage {
+            private var before: List<RichBlock>? = null
+            private fun unit() = Ink.WIDTH / (sheet[0]?.size?.width ?: 1).coerceAtLeast(1).toFloat()
+            private fun span(b: RichBlock): IntRange? = spots[b.id]?.let { (top, bottom) -> (top * unit()).roundToInt()..(bottom * unit()).roundToInt() }
+            override fun frame(pad: LayoutCoordinates): Pair<Offset, Float>? = sheet[0]?.takeIf { it.isAttached && pad.isAttached }?.let { pad.localPositionOf(it, Offset.Zero) to it.size.width.toFloat() }
+            override fun isFull() = blocks.sumOf { it.ink.length } > Ink.MAX_CHARS
+            override fun scroll(by: Float) { scrollState.dispatchRawDelta(by) }
+            override fun draw(stroke: InkStroke) {
+                pushUndoSnapshot(blocks)
+                blocks = InkLayer.draw(blocks, stroke, ::span)
+                saveTick++
+            }
+            override fun eraseStart() { before = blocks }
+            override fun erase(x: Int, y: Int) { blocks = InkLayer.erase(blocks, x, y, ::span) }
+            override fun eraseEnd(keep: Boolean) {
+                val old = before ?: return
+                before = null
+                if (old === blocks) return
+                if (keep) { pushUndoSnapshot(old); saveTick++ } else blocks = old
+            }
+            override fun strokes() = InkSelect.all(blocks, ::span)
+            override fun hide(keys: Set<InkKey>) { liftedInk = keys }
+            override fun place(changes: Map<InkKey, InkStroke?>) {
+                pushUndoSnapshot(blocks)
+                blocks = InkSelect.place(blocks, changes, ::span)
+                saveTick++
+            }
+        }
     }
 
     fun toggleInlineStyle(kind: InlineStyleKind) {
@@ -579,6 +627,88 @@ fun NoteEditorScreen(
         saveTick++
     }
 
+    // ---- نوشتن با صدا ----
+    // متن تا پایان نشان داده نمی‌شود تا حدس‌های میان راه حواس گوینده را پرت نکند
+    /** پایان نوبت. [keep] نادرست یعنی یادداشت همان شود که پیش از حرف زدن بود. */
+    fun closeDictation(keep: Boolean) {
+        val spot = dictationSpot ?: return
+        dictation.drop()
+        dictationSpot = null
+        val idx = blocks.indexOfFirst { it.id == spot.block.id }
+        val text = spot.text.trim()
+        if (!keep || text.isEmpty() || idx < 0) { blocks = spot.original; return }
+        val lead = if (spot.before.isEmpty() || spot.before.last().isWhitespace()) "" else " "
+        val trail = if (spot.after.isEmpty() || spot.after.first().isWhitespace()) "" else " "
+        val head = spot.before + lead + text
+        pushUndoSnapshot(spot.original)
+        blocks = blocks.toMutableList().apply { set(idx, RichDocumentEngine.applyTextEdit(spot.block, head + trail + spot.after, emptySet())) }
+        selectionMap = selectionMap + (spot.block.id to TextRange(head.length))
+        justDictated = true
+        dictatedId = spot.block.id
+        saveTick++
+    }
+
+    fun startDictation() {
+        if (dictationSpot != null || isRecordingVoice) return
+        val original = blocks
+        val writing = explicitEditing && blocks.any { it.id == focusedBlockId }
+        val list = blocks.toMutableList()
+        var idx = if (writing) focusedBlockIndex() else list.lastIndex
+        val cur = list[idx]
+        // وسط متن: همان‌جای مکان‌نما. روی عنوان، جدول یا نقاشی، و هنگام خواندن: پاراگراف تازه، تا عنوان با متن بلند پر نشود
+        val here = !cur.type.isObject && cur.type != RichBlockType.TITLE && (writing || cur.text.isEmpty())
+        if (!here) {
+            while (list.getOrNull(idx + 1)?.isOverlay == true) idx++
+            idx++
+            val next = list.getOrNull(idx)
+            if (next == null || next.type != RichBlockType.BODY || next.text.isNotEmpty()) list.add(idx, RichBlock(type = RichBlockType.BODY, text = ""))
+        }
+        val block = list[idx]
+        val sel = if (here) selectionMap[block.id] ?: TextRange(block.text.length) else TextRange(0)
+        blocks = list
+        dictationSpot = DictationSpot(block, block.text.take(sel.min), block.text.drop(sel.max), original)
+        focusedBlockId = block.id
+        showStyleBar = false
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        dictation.start({ dictationSpot = dictationSpot?.copy(text = it) }) { problem ->
+            val heard = dictationSpot?.text?.isNotBlank() == true
+            closeDictation(keep = true)
+            val message = when {
+                problem == Dictation.Problem.MIC -> "میکروفون در دسترس نیست. شاید برنامه‌ی دیگری از آن استفاده می‌کند."
+                problem == Dictation.Problem.ENGINE -> "نوشتن با صدا روی این گوشی کار نکرد."
+                !heard -> "صدایی شنیده نشد."
+                else -> null
+            }
+            if (message != null) android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val saveLatest by rememberUpdatedState { onSave(buildCurrentEntry()) }
+    LaunchedEffect(dictatedId) {
+        val id = dictatedId ?: return@LaunchedEffect
+        delay(60)
+        val height = spots[id]?.let { (top, bottom) -> bottom - top } ?: 0f
+        dictationView.bringIntoView(androidx.compose.ui.geometry.Rect(0f, (height - 1f).coerceAtLeast(0f), 1f, height + 1f))
+        dictatedId = null
+    }
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(dictationSpot != null) {
+        hostView.keepScreenOn = dictationSpot != null
+        onDispose { hostView.keepScreenOn = false }
+    }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val watcher = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) dictation.stop() }
+        lifecycle.addObserver(watcher)
+        onDispose {
+            lifecycle.removeObserver(watcher)
+            if (dictationSpot != null) { closeDictation(keep = true); if (justDictated) saveLatest() }
+            Dictation.release()
+        }
+    }
+
     val canvasBg = if (bgColor == 0) extra.editorBg else noteTintColor(bgColor)
     val accentYellow = extra.note
     val highlightBg = accentYellow.copy(alpha = if (isDark) 0.34f else 0.28f)
@@ -593,6 +723,7 @@ fun NoteEditorScreen(
         if (showMenu) {
             showMenu = false
         } else {
+            closeDictation(keep = true)
             val cur = buildCurrentEntry()
             saveIfChanged(cur)
             onBack(cur)
@@ -630,20 +761,19 @@ fun NoteEditorScreen(
                 .nestedScroll(nestedScrollConnection)
                 .verticalScroll(scrollState)
                 .statusBarsPadding()
-                .padding(top = 62.dp, bottom = 152.dp, start = 24.dp, end = 24.dp)
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = AppSpacing.readingWidth)
+                .padding(top = 62.dp, bottom = if (inking) 640.dp else 152.dp, start = AppSpacing.editorHorizontal, end = AppSpacing.editorHorizontal)
+                .onGloballyPositioned { sheet[0] = it }
         ) {
         // خود جعبه‌های متن قاعده‌ی معمولی را دارند، وگرنه با اسکرول صفحه دعوا می‌کنند
         CompositionLocalProvider(LocalBringIntoViewSpec provides fieldSpec) {
-            // با کشیدن صفحه به پایین، تاریخ ویرایش دیده می‌شود
-            if (pullDownPx.value > 1f) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(with(density) { (pullDownPx.value * 0.7f).toDp() })
-                        .graphicsLayer { alpha = (pullDownPx.value / maxPullPx).coerceIn(0f, 1f) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(PersianDate.formatDateTime(entry.updatedAt), fontSize = 13.sp, color = extra.mutedText)
-                }
-            }
+            Text(
+                PersianDate.formatNoteStamp(entry.updatedAt),
+                style = AppTypography.metadata.copy(textAlign = TextAlign.Center, textDirection = TextDirection.Rtl),
+                color = extra.mutedText,
+                modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.metadataBottom)
+            )
 
             // نمایش مبلغ معامله فقط اگر نوع یادداشت «معامله» باشد
             if (type == EntryType.DEAL) {
@@ -719,16 +849,30 @@ fun NoteEditorScreen(
 
             // رندر بلاک‌های واقعی WYSIWYG با تشخیص مستقل جهت (BiDi RTL/LTR) برای هر پاراگراف
             var numberedCounter = 0
+            var previousType: RichBlockType? = null
+            var gapPlaced = false
             blocks.forEachIndexed { idx, block ->
-                if (block.type == RichBlockType.NUMBERED) numberedCounter++ else numberedCounter = 0
+                if (block.type == RichBlockType.NUMBERED) numberedCounter++ else if (!block.isOverlay) numberedCounter = 0
                 val displayNumber = numberedCounter
+
+                // فاصله پیش از دست‌نوشته‌ی روی متن گذاشته می‌شود تا خط‌ها از متن خودشان جدا نیفتند
+                if (!gapPlaced) {
+                    val next = blocks.drop(idx).firstOrNull { !it.isOverlay }
+                    if (next != null) {
+                        val gap = AppSpacing.between(previousType, next.type)
+                        if (gap > 0.dp) Spacer(Modifier.height(gap))
+                        gapPlaced = true
+                    }
+                }
+                if (!block.isOverlay) { previousType = block.type; gapPlaced = false }
 
                 if (block.type == RichBlockType.DRAWING) {
                     InkView(
-                        remember(block.ink) { Ink.decode(block.ink) },
-                        Modifier.padding(vertical = 6.dp).clip(RoundedCornerShape(14.dp)).semantics { contentDescription = "دست‌نوشته" }.iosPressClickable { openInk(block.id) }
+                        block,
+                        Modifier.zIndex(1f).spot(block.id).semantics { contentDescription = "دست‌نوشته" }.clickable(remember { MutableInteractionSource() }, indication = null, enabled = !block.isOverlay) { openInk() },
+                        hidden = liftedInk
                     )
-                } else if (block.type == RichBlockType.TABLE) {
+                } else if (block.type == RichBlockType.TABLE) Column(Modifier.spot(block.id)) {
                     RichTableEditorBlock(
                         block = block,
                         isDark = isDark,
@@ -748,7 +892,6 @@ fun NoteEditorScreen(
                             saveTick++
                         }
                     )
-                    Spacer(Modifier.height(10.dp))
                 } else {
                     val requester = focusRequesters.getOrPut(block.id) { FocusRequester() }
                     val curSel = selectionMap[block.id] ?: TextRange(block.text.length)
@@ -766,71 +909,13 @@ fun NoteEditorScreen(
                     val paragraphDir = if (isRtl) TextDirection.Rtl else TextDirection.Ltr
                     val paragraphAlign = if (isRtl) TextAlign.Right else TextAlign.Left
 
-                    val editorPlatformStyle = PlatformTextStyle(includeFontPadding = false)
-                    val editorLineHeightStyle = LineHeightStyle(
-                        alignment = LineHeightStyle.Alignment.Center,
-                        trim = LineHeightStyle.Trim.None
+                    val checkedItem = block.type == RichBlockType.CHECKLIST && block.checked
+                    val baseStyle = AppTypography.block(block.type, scale).copy(
+                        color = if (checkedItem) extra.mutedText else extra.bodyText,
+                        textDecoration = if (checkedItem) TextDecoration.LineThrough else TextDecoration.None,
+                        textDirection = paragraphDir,
+                        textAlign = paragraphAlign
                     )
-
-                    val baseStyle = when (block.type) {
-                        RichBlockType.TITLE -> TextStyle(
-                            fontFamily = Vazirmatn,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = (26f * scale).sp,
-                            lineHeight = (38f * scale).sp,
-                            letterSpacing = 0.sp,
-                            color = extra.bodyText,
-                            textDirection = paragraphDir,
-                            textAlign = paragraphAlign,
-                            platformStyle = editorPlatformStyle,
-                            lineHeightStyle = editorLineHeightStyle
-                        )
-                        RichBlockType.HEADING -> TextStyle(
-                            fontFamily = Vazirmatn,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = (21f * scale).sp,
-                            lineHeight = (31f * scale).sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textDirection = paragraphDir,
-                            textAlign = paragraphAlign,
-                            platformStyle = editorPlatformStyle,
-                            lineHeightStyle = editorLineHeightStyle
-                        )
-                        RichBlockType.SUBHEADING -> TextStyle(
-                            fontFamily = Vazirmatn,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = (18f * scale).sp,
-                            lineHeight = (31f * scale).sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textDirection = paragraphDir,
-                            textAlign = paragraphAlign,
-                            platformStyle = editorPlatformStyle,
-                            lineHeightStyle = editorLineHeightStyle
-                        )
-                        RichBlockType.QUOTE -> TextStyle(
-                            fontFamily = Vazirmatn,
-                            fontStyle = FontStyle.Italic,
-                            fontSize = (17f * scale).sp,
-                            lineHeight = (28f * scale).sp,
-                            color = extra.bodyText,
-                            textDirection = paragraphDir,
-                            textAlign = paragraphAlign,
-                            platformStyle = editorPlatformStyle,
-                            lineHeightStyle = editorLineHeightStyle
-                        )
-                        else -> TextStyle(
-                            fontFamily = Vazirmatn,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = (17f * scale).sp,
-                            lineHeight = (28f * scale).sp,
-                            color = if (block.type == RichBlockType.CHECKLIST && block.checked) extra.mutedText else extra.bodyText,
-                            textDecoration = if (block.type == RichBlockType.CHECKLIST && block.checked) TextDecoration.LineThrough else TextDecoration.None,
-                            textDirection = paragraphDir,
-                            textAlign = paragraphAlign,
-                            platformStyle = editorPlatformStyle,
-                            lineHeightStyle = editorLineHeightStyle
-                        )
-                    }
 
                     val blockHlColor = HighlightPalette.getOrElse(block.highlightColorIndex) { accentYellow }
                     val blockHighlightBg = blockHlColor.copy(alpha = if (isDark) 0.34f else 0.28f)
@@ -860,32 +945,20 @@ fun NoteEditorScreen(
                         else -> if (blocks.size == 1 || (blocks.size == 2 && idx == 1 && block.text.isEmpty())) "شروع به نوشتن کنید..." else ""
                     }
 
-                    // خط بعد از Enter همان فاصله‌ی خط معمولی را دارد؛ پاراگراف با یک خط خالی جدا می‌شود
-                    val topPad = when (block.type) {
-                        RichBlockType.TITLE -> if (idx == 0) 0.dp else 12.dp
-                        RichBlockType.HEADING -> if (idx == 0) 0.dp else 10.dp
-                        RichBlockType.SUBHEADING -> if (idx == 0) 0.dp else 6.dp
-                        RichBlockType.CHECKLIST -> 2.dp
-                        else -> 0.dp
-                    }
-                    val bottomPad = when (block.type) {
-                        RichBlockType.TITLE -> 6.dp
-                        RichBlockType.HEADING, RichBlockType.SUBHEADING, RichBlockType.CHECKLIST -> 2.dp
-                        else -> 0.dp
-                    }
-
                     CompositionLocalProvider(LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                     Column(
                         modifier = Modifier
+                            .spot(block.id)
+                            .then(if (dictatedId == block.id) Modifier.bringIntoViewRequester(dictationView) else Modifier)
                             .fillMaxWidth()
-                            .padding(start = (block.indent.coerceIn(0, 4) * 20).dp, top = topPad, bottom = bottomPad)
+                            .padding(start = AppSpacing.indent * block.indent.coerceIn(0, 4))
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().then(
                                 if (block.type == RichBlockType.QUOTE) Modifier.drawBehind {
                                     val w = 3.dp.toPx()
-                                    drawRect(Color(0xFFC2C2C6), Offset(if (isRtl) size.width - w else 0f, 0f), androidx.compose.ui.geometry.Size(w, size.height))
-                                }.padding(start = 13.dp) else Modifier
+                                    drawRect(extra.hairline, Offset(if (isRtl) size.width - w else 0f, 0f), androidx.compose.ui.geometry.Size(w, size.height))
+                                }.padding(start = 3.dp + AppSpacing.quoteGap) else Modifier
                             ),
                             verticalAlignment = Alignment.Top
                         ) {
@@ -896,13 +969,11 @@ fun NoteEditorScreen(
                                         contentDescription = "تیک",
                                         tint = if (block.checked) accentYellow else Color(0xFFC2C2C6),
                                         modifier = Modifier
-                                            .padding(top = 3.dp, start = 22.dp, end = 18.dp)
+                                            // وسطِ خط اول می‌ماند، در هر اندازه‌ی قلم
+                                            .padding(top = with(density) { ((baseStyle.lineHeight.toDp() - 22.dp) / 2).coerceAtLeast(0.dp) }, start = 2.dp, end = AppSpacing.checkGap)
                                             .size(22.dp)
                                             .clip(CircleShape)
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null
-                                            ) {
+                                            .clickable {
                                                 pushUndoSnapshot(blocks)
                                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 val list = blocks.toMutableList()
@@ -917,20 +988,20 @@ fun NoteEditorScreen(
                                 RichBlockType.BULLET -> {
                                     Text(
                                         text = "•",
-                                        fontSize = 18.sp,
+                                        fontSize = TypeSize.subheading, lineHeight = TypeLine.subheading,
                                         fontWeight = FontWeight.Bold,
                                         color = extra.bodyText,
-                                        modifier = Modifier.padding(start = 4.dp, end = 10.dp)
+                                        modifier = Modifier.padding(start = 2.dp, end = AppSpacing.markerGap)
                                     )
                                 }
                                 RichBlockType.NUMBERED -> {
                                     Text(
                                         text = "${PersianDate.toPersianDigits(displayNumber.toString())}.",
-                                        fontFamily = Vazirmatn,
-                                        fontSize = (17f * scale).sp, lineHeight = (28f * scale).sp,
+                                        fontFamily = AppFont,
+                                        fontSize = TypeSize.body * scale, lineHeight = TypeLine.body * scale,
                                         fontWeight = FontWeight.Normal,
                                         color = extra.bodyText,
-                                        modifier = Modifier.padding(end = 8.dp).widthIn(min = 20.dp)
+                                        modifier = Modifier.padding(end = AppSpacing.markerGap).widthIn(min = 20.dp)
                                     )
                                 }
                                 else -> Unit
@@ -957,7 +1028,7 @@ fun NoteEditorScreen(
                                                 val updatedCur = RichDocumentEngine.applyTextEdit(block, beforeNew, activeTypingStyles)
                                                 val tmp = blocks.toMutableList().apply { set(idx, updatedCur) }
                                                 val (splitList, target) = RichDocumentEngine.splitBlockOnEnter(tmp, idx, nlIdx)
-                                                blocks = splitList
+                                                blocks = InkLayer.afterSplit(splitList, target.first)
                                                 val targetBlock = splitList.getOrNull(target.first)
                                                 if (targetBlock != null) {
                                                     pendingFocusId = targetBlock.id
@@ -1002,7 +1073,8 @@ fun NoteEditorScreen(
                                         }
                                     },
                                     textStyle = baseStyle,
-                                    cursorBrush = SolidColor(accentYellow),
+                                    readOnly = dictationSpot != null,
+                                    cursorBrush = SolidColor(extra.cursor),
                                     visualTransformation = visualTransformation,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1025,7 +1097,7 @@ fun NoteEditorScreen(
                                                 ))
                                             ) {
                                                 pushUndoSnapshot(blocks)
-                                                val (mergedList, target) = RichDocumentEngine.mergeWithPreviousOnBackspace(blocks, idx)
+                                                val (mergedList, target) = InkLayer.beforeMerge(blocks, idx).let { (list, at) -> RichDocumentEngine.mergeWithPreviousOnBackspace(list, at) }
                                                 blocks = mergedList
                                                 val targetBlock = mergedList.getOrNull(target.first)
                                                 if (targetBlock != null) {
@@ -1056,8 +1128,8 @@ fun NoteEditorScreen(
                                 ) {
                                     Text(
                                         text = "درج نتیجه: ${mathSuggestion.resultFormatted}",
-                                        fontFamily = Vazirmatn,
-                                        fontSize = 13.sp,
+                                        fontFamily = AppFont,
+                                        fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                                         fontWeight = FontWeight.SemiBold,
                                         color = accentYellow,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -1102,8 +1174,10 @@ fun NoteEditorScreen(
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to canvasBg.copy(alpha = 0.96f), 0.45f to canvasBg.copy(alpha = 0.80f), 1f to canvasBg.copy(alpha = 0f))).statusBarsPadding().height(64.dp))
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(canvasBg.copy(alpha = 0f), canvasBg.copy(alpha = 0.92f)))).navigationBarsPadding().imePadding().height(84.dp))
 
-        // نوار بالای شناور — قفل‌شده روی چیدمان دقیق LTR مطابق مرجع 8t5jxl (بدون جابه‌جایی راست‌به‌چپ)
         val monoInk = MaterialTheme.colorScheme.onSurface
+        // هنگام کشیدن، نوار قلم جای دکمه‌های بالا و پایین را می‌گیرد
+        if (!inking) {
+        // نوار بالای شناور — قفل‌شده روی چیدمان دقیق LTR مطابق مرجع 8t5jxl (بدون جابه‌جایی راست‌به‌چپ)
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(
                 modifier = Modifier
@@ -1133,8 +1207,8 @@ fun NoteEditorScreen(
                 ) {
                     // Undo فقط وقتی تاریخچه ویرایش وجود دارد با انیمیشن فنری ظاهر می‌شود
                     AnimatedVisibility(
-                        visible = isEditingMode && undoStack.isNotEmpty(),
-                        enter = expandHorizontally(spring(dampingRatio = 0.80f, stiffness = 420f), expandFrom = Alignment.End, clip = false) + scaleIn(IosMotion.ContextBounceSpring, initialScale = 0.5f) + fadeIn(tween(150)),
+                        visible = (isEditingMode || justDictated) && undoStack.isNotEmpty() && dictationSpot == null,
+                        enter = expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f), expandFrom = Alignment.End, clip = false) + scaleIn(IosMotion.ContextBounceSpring, initialScale = 0.5f) + fadeIn(tween(150)),
                         exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 520f), shrinkTowards = Alignment.End, clip = false) + scaleOut(tween(150), targetScale = 0.5f) + fadeOut(tween(110))
                     ) {
                         Box(Modifier.padding(end = 10.dp)) { EditorGlassCircle(onClick = { performUndo() }) {
@@ -1194,8 +1268,8 @@ fun NoteEditorScreen(
 
                     // دکمه طلایی دایره‌ای ✓ (44dp دقیقاً مشابه مرجع)
                     AnimatedVisibility(
-                        visible = isEditingMode,
-                        enter = expandHorizontally(spring(dampingRatio = 0.80f, stiffness = 420f), expandFrom = Alignment.End, clip = false) + scaleIn(IosMotion.ContextBounceSpring, initialScale = 0.5f) + fadeIn(tween(150)),
+                        visible = isEditingMode && dictationSpot == null,
+                        enter = expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f), expandFrom = Alignment.End, clip = false) + scaleIn(IosMotion.ContextBounceSpring, initialScale = 0.5f) + fadeIn(tween(150)),
                         exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 520f), shrinkTowards = Alignment.End, clip = false) + scaleOut(tween(150), targetScale = 0.5f) + fadeOut(tween(110))
                     ) {
                         Box(
@@ -1205,10 +1279,7 @@ fun NoteEditorScreen(
                                 .shadow(8.dp, CircleShape, spotColor = accentYellow.copy(alpha = 0.42f), ambientColor = accentYellow.copy(alpha = 0.20f))
                                 .clip(CircleShape)
                                 .background(accentYellow)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
+                                .clickable {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSave(buildCurrentEntry())
                                     focusManager.clearFocus()
@@ -1228,6 +1299,8 @@ fun NoteEditorScreen(
                     }
                 }
             }
+        }
+
         }
 
         // منوی Popover شیشه‌ای مورف‌شده از گوشه دکمه ... (تک‌رنگ آرام مطابق روح اپل)
@@ -1290,7 +1363,7 @@ fun NoteEditorScreen(
         if (showAttachSheet) {
             Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { showAttachSheet = false })
         }
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        if (!inking) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1310,6 +1383,7 @@ fun NoteEditorScreen(
                         DockMode.READ -> Row(Modifier.height(50.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             DockIcon(NotesGlyphs.CheckList, "چک‌لیست", ink) { insertOrToggleListBlock(RichBlockType.CHECKLIST) }
                             DockIcon(NotesGlyphs.Scribble, "نوشتن با قلم", ink) { openInk() }
+                            DockIcon(NotesGlyphs.Mic, "نوشتن با صدا", ink) { onNeedMic(::startDictation) }
                             DockIcon(NotesGlyphs.Clip, "پیوست", ink) { showAttachSheet = true }
                         }
                         DockMode.ATTACH -> AttachMenu(
@@ -1319,7 +1393,10 @@ fun NoteEditorScreen(
                         )
                         DockMode.EDIT -> {
                             val gap = spreadingGap(24.dp)
-                            if (isRecordingVoice) {
+                            if (dictationSpot != null) DictationBar(
+                                dictation,
+                                onCancel = { closeDictation(keep = false) }, onDone = { dictation.stop() }
+                            ) else if (isRecordingVoice) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1376,6 +1453,7 @@ fun NoteEditorScreen(
                                             }
                                         )
                                     }
+                                    item { Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "نوشتن با صدا" }) { ToolbarIconBtn(NotesGlyphs.Mic, false, accentYellow, isDark) { onNeedMic(::startDictation) } } }
                                     item { ToolbarIconBtn(NotesGlyphs.CheckList, focusedBlock?.type == RichBlockType.CHECKLIST, accentYellow, isDark) { insertOrToggleListBlock(RichBlockType.CHECKLIST) } }
                                     item { Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "نوشتن با قلم" }) { ToolbarIconBtn(NotesGlyphs.Scribble, false, accentYellow, isDark) { openInk() } } }
                                     item { ToolbarIconBtn(NotesGlyphs.Table, false, accentYellow, isDark) { insertTableBlock() } }
@@ -1453,17 +1531,11 @@ fun NoteEditorScreen(
         CardPills(EntryType.entries.map { it.label }, EntryType.entries.indexOf(type)) { type = EntryType.entries[it]; showTypeSheet = false; onSave(buildCurrentEntry()) }
     }
 
-    inkId?.let { id ->
-        androidx.compose.runtime.key(id) {
-            InkPad(
-                initial = remember { blocks.firstOrNull { it.id == id }?.ink.orEmpty() },
-                paper = canvasBg,
-                onChange = { putInk(id, it) },
-                onFull = { android.widget.Toast.makeText(context, "این کاغذ پر شد؛ ادامه را در یک دست‌نوشته‌ی تازه بنویسید.", android.widget.Toast.LENGTH_LONG).show() },
-                onClose = { inkId = null }
-            )
-        }
-    }
+    if (inking) InkPad(
+        page = inkPage, canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty(), onUndo = ::performUndo, onRedo = ::performRedo,
+        onFull = { android.widget.Toast.makeText(context, "این یادداشت از دست‌نوشته پر شد؛ ادامه را در یادداشت تازه بنویسید.", android.widget.Toast.LENGTH_LONG).show() },
+        onClose = { onSave(buildCurrentEntry()); inking = false; explicitEditing = false }
+    )
 
     lightboxPath?.let { p -> ImageLightboxDialog(imagePath = p, onDismiss = { lightboxPath = null }) }
 }
@@ -1502,10 +1574,10 @@ private fun SlidingStyleSegmentedBar(
 ) {
     val styles = remember {
         listOf(
-            Triple(RichBlockType.TITLE, "عنوان", 16.5.sp to FontWeight.Bold),
-            Triple(RichBlockType.HEADING, "تیتر", 15.sp to FontWeight.Bold),
-            Triple(RichBlockType.SUBHEADING, "زیرتیتر", 13.sp to FontWeight.SemiBold),
-            Triple(RichBlockType.BODY, "متن", 14.5.sp to FontWeight.Normal)
+            Triple(RichBlockType.TITLE, "عنوان", TypeSize.body to FontWeight.Bold),
+            Triple(RichBlockType.HEADING, "تیتر", TypeSize.secondary to FontWeight.Bold),
+            Triple(RichBlockType.SUBHEADING, "زیرتیتر", TypeSize.footnote to FontWeight.SemiBold),
+            Triple(RichBlockType.BODY, "متن", TypeSize.secondary to FontWeight.Normal)
         )
     }
     val selectedIndex = styles.indexOfFirst { it.first == activeType }.takeIf { it >= 0 } ?: 3
@@ -1522,7 +1594,7 @@ private fun SlidingStyleSegmentedBar(
         val segmentWidth = maxWidth / styles.size
         val indicatorOffset by animateDpAsState(
             targetValue = segmentWidth * selectedIndex,
-            animationSpec = spring(dampingRatio = 0.80f, stiffness = 420f),
+            animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
             label = "aaPillSlide"
         )
 
@@ -1544,15 +1616,12 @@ private fun SlidingStyleSegmentedBar(
                         .weight(1f)
                         .height(32.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onSelect(bType) },
+                        .clickable { onSelect(bType) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = label,
-                        fontFamily = Vazirmatn,
+                        fontFamily = AppFont,
                         fontSize = fontSpec.first,
                         fontWeight = fontSpec.second,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -1596,7 +1665,7 @@ private fun PopoverMenuRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(label, fontSize = 16.sp, color = textColor, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(label, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = textColor, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -1638,7 +1707,7 @@ private fun ToolbarTextGlyphBtn(
     ) {
         Text(
             text = text,
-            fontFamily = Vazirmatn,
+            fontFamily = AppFont,
             fontSize = fontSizeSp.sp,
             fontWeight = fontWeight,
             fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
@@ -1695,6 +1764,69 @@ private fun AttachRow(icon: ImageVector, label: String, tint: Color, onClick: ()
     }
 }
 
+/** جایی که حرف‌ها نوشته می‌شوند: پاراگراف پیش از شروع، متن دو طرف مکان‌نما و کل یادداشت برای «لغو». */
+private data class DictationSpot(val block: RichBlock, val before: String, val after: String, val original: List<RichBlock>, val text: String = "")
+
+/** هنگام حرف زدن فقط موج صدا و زمان دیده می‌شود؛ ✕ لغو می‌کند و فلش آن را به متن تبدیل می‌کند. */
+@Composable
+private fun DictationBar(dictation: Dictation, onCancel: () -> Unit, onDone: () -> Unit) {
+    val extra = LocalSarvakColors.current
+    val listening = dictation.phase == Dictation.Phase.LISTENING
+    val onYellow = if (extra.groupedBg == Color.Black) Color.Black else Color.White
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).iosPressScale(pressedScale = 0.92f, onClick = onCancel), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).background(extra.mutedText.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(NotesGlyphs.Close, contentDescription = "لغو نوشتن با صدا", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
+                }
+            }
+            androidx.compose.animation.Crossfade(listening, Modifier.weight(1f).padding(horizontal = 8.dp), tween(220), label = "dictation") { on ->
+                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (on) Arrangement.spacedBy(10.dp) else Arrangement.Center) {
+                    if (on) {
+                        val seconds = dictation.ticks / 10
+                        Text(
+                            MediaUtils.formatDuration(seconds * 1000), fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, softWrap = false,
+                            color = extra.mutedText, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp)
+                        )
+                        SoundWave(dictation, extra.note, Modifier.weight(1f).height(40.dp))
+                    } else Text("در حال نوشتن…", fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            Box(Modifier.size(48.dp).iosPressScale(pressedScale = 0.92f, onClick = { if (listening) onDone() }), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).background(extra.note, CircleShape), contentAlignment = Alignment.Center) {
+                    if (listening) Icon(Icons.Rounded.ArrowUpward, contentDescription = "تبدیل به متن", tint = onYellow, modifier = Modifier.size(23.dp))
+                    else androidx.compose.material3.CircularProgressIndicator(color = onYellow, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+/** موج صدای خود گوینده: تازه‌ترین لحظه سمت چپ، کنار دکمه‌ی فلش، زاده می‌شود و نرم به راست می‌رود. */
+@Composable
+private fun SoundWave(dictation: Dictation, color: Color, modifier: Modifier) {
+    val slide = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(dictation.ticks) { slide.snapTo(0f); slide.animateTo(1f, tween(110, easing = androidx.compose.animation.core.LinearEasing)) }
+    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "در حال شنیدن" }) {
+        val bar = 3.dp.toPx()
+        val step = 6.dp.toPx()
+        val count = (size.width / step).toInt()
+        val from = dictation.levels
+        for (i in 0..count) {
+            val loud = from.getOrElse(from.size - 1 - i) { 0f }
+            val x = (i + slide.value - 1f) * step + bar / 2f
+            if (x < 0f || x > size.width) continue
+            // تازه‌ترین میله از هیچ بلند می‌شود و دورترها کم‌رنگ می‌شوند
+            val grown = if (i == 0) slide.value else 1f
+            val tall = bar + (size.height - bar) * loud * grown
+            drawLine(
+                color.copy(alpha = 1f - 0.75f * (i / count.toFloat()).coerceIn(0f, 1f)), androidx.compose.ui.geometry.Offset(x, center.y - (tall - bar) / 2f), androidx.compose.ui.geometry.Offset(x, center.y + (tall - bar) / 2f + 0.01f),
+                strokeWidth = bar, cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        }
+    }
+}
+
 @Composable
 private fun DockIcon(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
     Box(Modifier.size(46.dp).iosPressScale(pressedScale = 1.16f, onClick = onClick), contentAlignment = Alignment.Center) {
@@ -1738,8 +1870,8 @@ private fun RichTableEditorBlock(
                                 onUpdate(block.copy(rows = newRows))
                             },
                             textStyle = TextStyle(
-                                fontFamily = Vazirmatn,
-                                fontSize = 14.sp,
+                                fontFamily = AppFont,
+                                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                 fontWeight = if (rIdx == 0) FontWeight.Bold else FontWeight.Normal,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textDirection = TextDirection.Content

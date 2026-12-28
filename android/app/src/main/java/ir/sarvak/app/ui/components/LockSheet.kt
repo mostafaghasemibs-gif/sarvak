@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
@@ -275,7 +277,7 @@ fun PinLockSheet(
                                             ) {
                                                 Text(
                                                     text = PersianDate.toPersianDigits(key),
-                                                    fontSize = 24.sp,
+                                                    fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1,
                                                     fontWeight = FontWeight.Medium
                                                 )
                                             }

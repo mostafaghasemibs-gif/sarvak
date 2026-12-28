@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
@@ -68,7 +70,7 @@ import androidx.compose.ui.util.lerp
 import ir.sarvak.app.data.model.EntryEntity
 import ir.sarvak.app.data.model.NoteWithMeta
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 import ir.sarvak.app.util.Ink
 import ir.sarvak.app.util.MediaUtils
 import ir.sarvak.app.util.hidden
@@ -100,7 +102,7 @@ fun NotePeekContextOverlay(
     LaunchedEffect(note) {
         if (note != null) {
             shown = note
-            progress.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 430f))
+            progress.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 430f))
         } else if (shown != null) {
             progress.animateTo(0f, spring(dampingRatio = 1f, stiffness = 700f))
             shown = null
@@ -211,7 +213,7 @@ private fun NotePeekContent(e: EntryEntity) {
         }
         return
     }
-    val blocks = remember(e.uuid, e.updatedAt) { RichDocumentEngine.loadDocument(e.title, e.content, e.richJson).blocks.take(16) }
+    val blocks = remember(e.uuid, e.updatedAt) { RichDocumentEngine.loadDocument(e.title, e.content, e.richJson).blocks.filterNot { it.isOverlay }.take(16) }
     val thumb = remember(e.mediaLocalPath) {
         e.mediaLocalPath?.takeIf { e.mediaType == "image" && it.isNotBlank() && File(it).exists() }?.let { MediaUtils.loadBitmapThumbnail(it, 600) }
     }
@@ -224,12 +226,12 @@ private fun NotePeekContent(e: EntryEntity) {
                 val rtl = RichDocumentEngine.detectParagraphIsRtl(b.text, defaultRtl = true)
                 val size = when (b.type) { RichBlockType.TITLE -> 24; RichBlockType.HEADING -> 20; RichBlockType.SUBHEADING -> 18; else -> 17 }
                 when (b.type) {
-                    RichBlockType.DRAWING -> InkView(remember(b.ink) { Ink.decode(b.ink) })
+                    RichBlockType.DRAWING -> InkView(b)
                     RichBlockType.TABLE -> Column(Modifier.fillMaxWidth().border(0.75.dp, extra.hairline)) {
                         b.rows.take(4).forEach { cells ->
                             Row(Modifier.fillMaxWidth()) {
                                 cells.forEach { cell ->
-                                    Text(cell, fontSize = 15.sp, maxLines = 1, color = extra.bodyText, modifier = Modifier.weight(1f).border(0.4.dp, extra.hairline).heightIn(min = 34.dp).padding(6.dp))
+                                    Text(cell, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, color = extra.bodyText, modifier = Modifier.weight(1f).border(0.4.dp, extra.hairline).heightIn(min = 34.dp).padding(6.dp))
                                 }
                             }
                         }
@@ -250,7 +252,7 @@ private fun NotePeekContent(e: EntryEntity) {
                         Text(
                             b.text,
                             style = TextStyle(
-                                fontFamily = Vazirmatn, fontSize = size.sp, lineHeight = (size * 1.5f).sp,
+                                fontFamily = AppFont, fontSize = size.sp, lineHeight = (size * 1.5f).sp,
                                 fontWeight = if (size > 17) FontWeight.Bold else FontWeight.Normal, color = extra.bodyText,
                                 textDirection = if (rtl) TextDirection.Rtl else TextDirection.Ltr,
                                 textAlign = if (rtl) TextAlign.Right else TextAlign.Left
@@ -272,7 +274,7 @@ private fun PeekQuick(label: String, icon: ImageVector, tint: Color, modifier: M
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
-        Text(label, fontSize = 13.sp, color = tint, maxLines = 1)
+        Text(label, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = tint, maxLines = 1)
     }
 }
 
@@ -284,6 +286,6 @@ private fun PeekRow(label: String, icon: ImageVector, onClick: () -> Unit) {
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(16.dp))
-        Text(label, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }

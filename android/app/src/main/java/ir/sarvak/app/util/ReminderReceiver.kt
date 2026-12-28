@@ -62,7 +62,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val title: String
         val body: String
         if (uuid == ReminderScheduler.TEST_UUID) {
-            title = "زنگ سروک کار می‌کند"
+            title = "زنگ Kin کار می‌کند"
             body = "یادآوری‌ها هم همین‌طور خبر می‌دهند."
         } else {
             // متن همین لحظه از روی اطلاعات تازه ساخته می‌شود؛ مورد انجام‌شده، حذف‌شده یا جابه‌جاشده خبر نمی‌دهد
@@ -99,7 +99,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 .setTimeoutAfter(RING_MS)
                 .setDeleteIntent(broadcast(app, uuid, ACTION_CLOSED))
                 .addAction(0, "قطع زنگ", broadcast(app, uuid, ACTION_STOP))
-        }
+        } else if (!silent) builder.setSound(NoticeTone.uri(app))
         val notification = builder.build()
         if (ring) notification.flags = notification.flags or Notification.FLAG_INSISTENT
         runCatching { manager.notify(id, notification) }
@@ -114,7 +114,7 @@ class ReminderReceiver : BroadcastReceiver() {
         e.veiled -> "برای دیدن، قفل را باز کنید"
         e.isLocked -> "یادداشت قفل‌شده"
         Meeting.isMeeting(e) -> listOf("ساعت ${PersianDate.formatTime(e.dueAt!!)}", Meeting.topic(e)).filter { it.isNotBlank() }.joinToString(" · ")
-        else -> e.content.ifBlank { "موعد ثبت‌شده در سروک" }
+        else -> e.content.ifBlank { "موعد ثبت‌شده در Kin" }
     }
 
     private fun broadcast(context: Context, uuid: String, action: String): PendingIntent = PendingIntent.getBroadcast(
@@ -125,7 +125,8 @@ class ReminderReceiver : BroadcastReceiver() {
     )
 
     companion object {
-        const val CHANNEL_ID = "sarvak_reminders"
+        const val CHANNEL_ID = "sarvak_reminders_tone"
+        private val OLD_CHANNELS = listOf("sarvak_reminders")
         const val RING_CHANNEL = "sarvak_ring"
         const val ACTION_STOP = "ir.sarvak.app.STOP_RING"
         const val ACTION_CLOSED = "ir.sarvak.app.RING_CLOSED"
@@ -138,11 +139,7 @@ class ReminderReceiver : BroadcastReceiver() {
         fun ensureChannels(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "یادآوری‌های سروک", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "خبر پیش از جلسه و اعلان‌های آرام"
-                }
-            )
+            NoticeTone.channel(context, nm, CHANNEL_ID, OLD_CHANNELS, "یادآوری‌های Kin") { description = "خبر پیش از جلسه و اعلان‌های آرام" }
             nm.createNotificationChannel(
                 NotificationChannel(RING_CHANNEL, "زنگ سر وقت", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "زنگ زدن در زمان جلسه، اقدام یا هدف"

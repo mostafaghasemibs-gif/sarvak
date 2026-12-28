@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -66,21 +68,21 @@ fun MeetingDays(days: List<MeetingDay>, now: Long, onOpen: (EntryEntity) -> Unit
                 Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val date = PersianDate.formatDate(day.start).split(' ')
                     Text(
-                        day.label, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        day.label, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         color = if (today) extra.noteText else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
                     )
                     Box(Modifier.size(40.dp).clip(CircleShape).background(if (today) extra.note else Color.Transparent), contentAlignment = Alignment.Center) {
-                        Text(date.first(), fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, color = if (today) onAccent() else MaterialTheme.colorScheme.onSurface)
+                        Text(date.first(), fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1, fontWeight = FontWeight.SemiBold, color = if (today) onAccent() else MaterialTheme.colorScheme.onSurface)
                     }
                     Text(
-                        "${Meeting.weekday(day.start)} · ${date.getOrElse(1) { "" }}", fontSize = 12.5.sp, lineHeight = 19.sp, maxLines = 1,
+                        "${Meeting.weekday(day.start)} · ${date.getOrElse(1) { "" }}", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, color = extra.mutedText, modifier = Modifier.padding(top = 3.dp, bottom = 8.dp)
                     )
                     if (day.items.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         day.items.take(if (expanded) Int.MAX_VALUE else MAX_SHOWN).forEach { MeetingChip(it, now, onOpen, onOutcome) }
                         val more = day.items.size - MAX_SHOWN
                         if (more > 0) Text(
-                            if (expanded) "کمتر" else "${PersianDate.toPersianDigits(more.toString())} جلسه‌ی دیگر", fontSize = 13.sp, lineHeight = 20.sp, maxLines = 1,
+                            if (expanded) "کمتر" else "${PersianDate.toPersianDigits(more.toString())} جلسه‌ی دیگر", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 1,
                             textAlign = TextAlign.Center, fontWeight = FontWeight.Medium, color = extra.noteText,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).iosPressClickable { expanded = !expanded }.padding(vertical = 8.dp)
                         )
@@ -106,18 +108,19 @@ private fun MeetingChip(item: OverviewEntryItem, now: Long, onOpen: (EntryEntity
     val past = e.isDone || at < now
     val ink = MaterialTheme.colorScheme.onSurface
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().landing(e.uuid).clip(RoundedCornerShape(14.dp))
             .iosPressClickable(baseColor = if (past) extra.groupedBg else extra.noteSoft, onLongClick = { onOutcome(item) }, onClick = { onOpen(e) })
             .padding(horizontal = 9.dp, vertical = 6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(PersianDate.formatTime(at), fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = if (past) extra.mutedText else ink)
-            if (e.isDone) Icon(Icons.Rounded.Check, contentDescription = "انجام‌شده", tint = extra.mutedText, modifier = Modifier.size(15.dp))
+            Text(PersianDate.formatTime(at), fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.Bold, color = if (past) extra.mutedText else ink)
+            if (Landing.ticked == e.uuid) TickCircleOnce(16.dp)
+            else if (e.isDone) Icon(Icons.Rounded.Check, contentDescription = "انجام‌شده", tint = extra.mutedText, modifier = Modifier.size(15.dp))
         }
         val topic = if (e.hidden) "" else Meeting.topic(e)
         // جلسه‌ی بدون مخاطب با موضوعش شناخته می‌شود
-        ChipLine(item.contactName.ifBlank { topic.ifEmpty { "جلسه" } }, size = 13.5.sp, color = if (past) extra.mutedText else ink)
-        if (topic.isNotEmpty() && item.contactName.isNotBlank()) ChipLine(topic, size = 12.sp, color = extra.mutedText)
+        ChipLine(item.contactName.ifBlank { topic.ifEmpty { "جلسه" } }, size = TypeSize.footnote, color = if (past) extra.mutedText else ink)
+        if (topic.isNotEmpty() && item.contactName.isNotBlank()) ChipLine(topic, size = TypeSize.caption1, color = extra.mutedText)
     }
 }
 

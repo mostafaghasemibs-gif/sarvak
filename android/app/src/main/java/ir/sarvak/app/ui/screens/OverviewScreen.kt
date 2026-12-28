@@ -1,5 +1,9 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
+import ir.sarvak.app.ui.components.PickCard
+import ir.sarvak.app.ui.components.PushPages
 import ir.sarvak.app.ui.components.OutcomeCard
 import ir.sarvak.app.ui.components.rowPressColor
 import ir.sarvak.app.ui.components.rememberSwipeGroup
@@ -12,15 +16,13 @@ import ir.sarvak.app.ui.components.NotesBackButton
 import ir.sarvak.app.ui.components.HubTitle
 import ir.sarvak.app.ui.components.HubSectionHeader
 import ir.sarvak.app.ui.components.HubRow
-import ir.sarvak.app.ui.components.HubQuietHeader
-import ir.sarvak.app.ui.components.HubRecentRow
 import ir.sarvak.app.ui.components.HubDivider
 import ir.sarvak.app.ui.components.HubCard
 import ir.sarvak.app.ui.components.MeetingDays
 import ir.sarvak.app.ui.components.MoneyPanel
 import ir.sarvak.app.ui.components.MoneyUi
 import ir.sarvak.app.ui.components.SumRow
-import ir.sarvak.app.ui.components.ActionColumns
+import ir.sarvak.app.ui.components.actionSections
 import ir.sarvak.app.ui.components.ActionForm
 import ir.sarvak.app.util.ActionLane
 import ir.sarvak.app.util.ActionLanes
@@ -44,24 +46,17 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedContent
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,17 +68,10 @@ import ir.sarvak.app.ui.components.iosPressScale
 import ir.sarvak.app.ui.components.LiquidGlassSurface
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,14 +81,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ir.sarvak.app.data.model.EntryEntity
 import ir.sarvak.app.data.model.EntryType
 import ir.sarvak.app.data.model.OverviewEntryItem
@@ -108,9 +94,14 @@ import ir.sarvak.app.ui.components.iosPressClickable
 import ir.sarvak.app.ui.theme.LocalSarvakColors
 import ir.sarvak.app.util.BalanceCalculator
 import ir.sarvak.app.util.FollowFilter
-import ir.sarvak.app.util.FollowSection
 import ir.sarvak.app.util.FollowUps
 import ir.sarvak.app.util.Meeting
+import ir.sarvak.app.util.Outcome
+import ir.sarvak.app.util.OutcomeKind
+import ir.sarvak.app.util.Outcomes
+import ir.sarvak.app.ui.components.Landing
+import ir.sarvak.app.ui.components.TickCircle
+import ir.sarvak.app.ui.components.landing
 import ir.sarvak.app.util.hidden
 import ir.sarvak.app.util.PersianDate
 
@@ -123,40 +114,42 @@ private const val DONE_PAGE = "DONE"
 fun OverviewScreen(
     items: List<OverviewEntryItem>,
     onOpen: (EntryEntity) -> Unit,
-    onOutcome: (entry: EntryEntity, done: Boolean, remindAt: Long?, result: String) -> Unit,
+    onOutcome: (entry: EntryEntity, outcome: Outcome) -> Unit,
     onReopen: (EntryEntity) -> Unit,
     onAddMeeting: (dayStart: Long?) -> Unit = {},
     onEditAction: (ActionForm) -> Unit = {},
+    onMoveLane: (String, ActionLane) -> Unit = { _, _ -> },
     navigationEnabled: Boolean = true
 ) {
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf<OverviewEntryItem?>(null) }
-    BackHandler(enabled = navigationEnabled && page != null) { page = null }
 
-    AnimatedContent(
-        targetState = page,
-        modifier = Modifier.clipToBounds(),
-        transitionSpec = { notesPush(back = targetState == null) },
-        label = "followNav"
+    PushPages(
+        target = page, parent = null,
+        canGoBack = navigationEnabled && page != null, onBack = { page = null },
+        label = "followNav",
+        spec = { following -> notesPush(back = targetState == null, followingFinger = following) },
+        modifier = Modifier.clipToBounds()
     ) { current ->
-        if (current == null) FollowHub(items, underPageDim(), onOpen, { if (!it.entry.isDone) target = it }) { page = it }
+        if (current == null) FollowHub(items, underPageDim()) { page = it }
         else FollowList(
             items = items,
             filter = if (current == DONE_PAGE) null else FollowFilter.valueOf(current),
             onBack = { page = null },
             onOpen = onOpen,
             onCircle = { if (it.entry.isDone) onReopen(it.entry) else target = it },
-            onDone = { onOutcome(it.entry, true, null, "") },
+            onDone = { onOutcome(it.entry, Outcome(OutcomeKind.DONE)) },
             onAddMeeting = onAddMeeting,
-            onEditAction = onEditAction
+            onEditAction = onEditAction,
+            onMoveLane = onMoveLane
         )
     }
 
     target?.let { item ->
         OutcomeCard(
-            title = followTitle(item.entry), isDeal = item.entry.type == EntryType.DEAL,
+            entry = item.entry, title = followTitle(item.entry),
             onDismiss = { target = null },
-            onOutcome = { done, at, result -> target = null; onOutcome(item.entry, done, at, result) }
+            onOutcome = { out -> target = null; onOutcome(item.entry, out) }
         )
     }
 }
@@ -173,15 +166,13 @@ private fun iconOf(filter: FollowFilter): ImageVector = when (filter) {
 private fun FollowHub(
     items: List<OverviewEntryItem>,
     modifier: Modifier,
-    onOpen: (EntryEntity) -> Unit,
-    onOutcome: (OverviewEntryItem) -> Unit,
     onSelect: (String) -> Unit
 ) {
     val extra = LocalSarvakColors.current
     val now = System.currentTimeMillis()
     val due = remember(items) { FollowFilter.entries.associateWith { FollowUps.dueCount(items, it, now) } }
+    val open = remember(items) { FollowFilter.entries.associateWith { FollowUps.openCount(items, it) } }
     val doneCount = remember(items) { FollowUps.done(items).size }
-    val recents = remember(items) { FollowUps.recent(items) }
     var collapsed by rememberSaveable { mutableStateOf(false) }
     val state = rememberLazyListState()
     LazyColumn(
@@ -193,7 +184,12 @@ private fun FollowHub(
             val n = due.getValue(FollowFilter.ALL)
             HubTitle("پیگیری‌ها", if (n == 0) "موعد رسیده‌ای نیست" else "${PersianDate.toPersianDigits(n.toString())} موعد رسیده", Modifier.collapseTitle(state))
         }
-        item(key = "hdr") { HubSectionHeader("همه دسته‌ها", collapsed) { collapsed = !collapsed } }
+        // مثل صفحه‌های اشخاص و یادداشت‌ها: «همه» جدا و بی‌عدد
+        item(key = "all") {
+            HubCard { HubRow(iconOf(FollowFilter.ALL), FollowFilter.ALL.label, null) { onSelect(FollowFilter.ALL.name) } }
+            Spacer(Modifier.height(8.dp))
+        }
+        item(key = "hdr") { HubSectionHeader("دسته‌ها", collapsed) { collapsed = !collapsed } }
         item(key = "folders") {
             AnimatedVisibility(
                 visible = !collapsed,
@@ -201,37 +197,16 @@ private fun FollowHub(
                 exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 360f)) + fadeOut(tween(120))
             ) {
                 HubCard {
-                    FollowFilter.entries.forEachIndexed { i, f ->
+                    FollowFilter.entries.filter { it != FollowFilter.ALL }.forEachIndexed { i, f ->
                         if (i > 0) HubDivider()
-                        HubRow(iconOf(f), f.label, due.getValue(f)) { onSelect(f.name) }
+                        HubRow(iconOf(f), f.label, open.getValue(f).takeIf { it > 0 }) { onSelect(f.name) }
                     }
                 }
             }
             Spacer(Modifier.height(18.dp))
         }
         item(key = "done") {
-            HubCard { HubRow(Icons.Outlined.DoneAll, "انجام‌شده‌ها", doneCount) { onSelect(DONE_PAGE) } }
-            Spacer(Modifier.height(18.dp))
-        }
-        if (recents.isNotEmpty()) item(key = "recent") {
-            HubQuietHeader("آخرین اقدامات و OKRها")
-            HubCard {
-                recents.forEachIndexed { i, item ->
-                    val e = item.entry
-                    if (i > 0) HubDivider()
-                    HubRecentRow(followTitle(e), PersianDate.formatShortDate(e.updatedAt), onLongClick = { onOutcome(item) }, onClick = { onOpen(e) }, faded = e.isDone) {
-                        Icon(
-                            when {
-                                e.isDone -> Icons.Rounded.Check
-                                e.type == EntryType.OKR -> iconOf(FollowFilter.OKR)
-                                Meeting.isMeeting(e) -> iconOf(FollowFilter.MEETING)
-                                else -> iconOf(FollowFilter.ACTION)
-                            },
-                            contentDescription = if (e.isDone) "انجام‌شده" else null, tint = extra.mutedText, modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-            }
+            HubCard { HubRow(Icons.Outlined.DoneAll, "انجام‌شده‌ها", doneCount.takeIf { it > 0 }) { onSelect(DONE_PAGE) } }
         }
     }
 }
@@ -246,7 +221,8 @@ private fun FollowList(
     onCircle: (OverviewEntryItem) -> Unit,
     onDone: (OverviewEntryItem) -> Unit,
     onAddMeeting: (dayStart: Long?) -> Unit,
-    onEditAction: (ActionForm) -> Unit
+    onEditAction: (ActionForm) -> Unit,
+    onMoveLane: (String, ActionLane) -> Unit
 ) {
     val extra = LocalSarvakColors.current
     val now = System.currentTimeMillis()
@@ -266,6 +242,14 @@ private fun FollowList(
     val money = remember(items) { BalanceCalculator.compute(items.map { it.entry }) }
     val state = rememberLazyListState()
     val swipeGroup = rememberSwipeGroup(state)
+    var closedLanes by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var moving by remember { mutableStateOf<OverviewEntryItem?>(null) }
+    moving?.let { item ->
+        PickCard("به کدام دسته برود؟", ActionLane.entries.map { it.label }, ActionLanes.of(item.entry).ordinal, onDismiss = { moving = null }) {
+            moving = null
+            onMoveLane(item.entry.uuid, ActionLane.entries[it])
+        }
+    }
     val titleHidden by remember(state) {
         derivedStateOf {
             val first = state.layoutInfo.visibleItemsInfo.firstOrNull()
@@ -278,7 +262,7 @@ private fun FollowList(
             item(key = "title") { HubTitle(title, subtitle, Modifier.collapseTitle(state)) }
             if (filter == FollowFilter.MONEY) item(key = "ledger") { Column { MoneyPanel(now) } }
             if (filter == FollowFilter.MONEY && groups.isNotEmpty()) item(key = "money") {
-                HubSectionHeader("طلب و بدهی آدم‌ها")
+                HubSectionHeader("طلب و بدهی اشخاص")
                 HubCard {
                     SumRow(NotesGlyphs.People, "طلب شما", money.paidTotal)
                     HubDivider()
@@ -290,25 +274,27 @@ private fun FollowList(
                 MeetingDays(nearDays, now, onOpen, onOutcome = onCircle, onAdd = { onAddMeeting(it) })
                 Spacer(Modifier.height(16.dp))
             }
-            if (filter == FollowFilter.ACTION) item(key = "lanes") {
-                ActionColumns(lanes, now, ::followTitle, onOpen = open, onOutcome = onCircle, onAdd = { onEditAction(ActionForm(null, it)) })
-                Spacer(Modifier.height(16.dp))
-            }
-            groups.forEach { (label, rows) ->
+            if (filter == FollowFilter.ACTION) actionSections(
+                lanes, now, closedLanes, swipeGroup, ::followTitle,
+                onToggle = { closedLanes = if (it.name in closedLanes) closedLanes - it.name else closedLanes + it.name },
+                onOpen = open, onOutcome = onCircle, onDone = onDone, onMove = { moving = it },
+                onAdd = { onEditAction(ActionForm(null, it)) }
+            )
+            // اقدام‌ها در دسته‌ها دیده می‌شوند؛ فهرست زیرش همان‌ها را دوباره نشان می‌داد
+            if (filter != FollowFilter.ACTION) groups.forEach { (label, rows) ->
                 if (label.isNotEmpty()) item(key = "h_$label") { Box(Modifier.animateItem()) { HubSectionHeader(label) } }
                 items(rows.size, key = { "f_${rows[it].entry.uuid}" }, contentType = { "follow" }) { i ->
                     FollowRow(rows[i], now, i == 0, i == rows.lastIndex, swipeGroup, Modifier.animateItem(), { open(rows[i]) }, onCircle, onDone)
                 }
                 item(key = "sp_$label") { Spacer(Modifier.height(12.dp).animateItem()) }
             }
-            if (groups.isEmpty() && nearDays.all { it.items.isEmpty() } && filter != FollowFilter.MONEY) item(key = "empty") {
+            if (groups.isEmpty() && nearDays.all { it.items.isEmpty() } && filter != FollowFilter.MONEY && filter != FollowFilter.ACTION) item(key = "empty") {
                 Text(
                     if (filter == null) "هنوز موردی انجام نشده است."
                     else if (filter == FollowFilter.MEETING) "برای گذاشتن جلسه، + زیر همان روز را بزنید."
-                    else if (filter == FollowFilter.ACTION) "برای نوشتن کار، + زیر ستون را بزنید."
                     else "چیزی برای پیگیری نیست.",
-                    color = extra.mutedText, fontSize = 16.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = if (filter == FollowFilter.MEETING || filter == FollowFilter.ACTION) 24.dp else 72.dp, start = 16.dp, end = 16.dp)
+                    color = extra.mutedText, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = if (filter == FollowFilter.MEETING) 24.dp else 72.dp, start = 16.dp, end = 16.dp)
                 )
             }
         }
@@ -324,8 +310,8 @@ private fun FollowList(
             modifier = Modifier.fillMaxWidth().padding(top = 11.dp, start = 76.dp, end = 76.dp)
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(title, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
-                Text(subtitle, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
+                Text(title, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+                Text(subtitle, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -362,7 +348,7 @@ private fun FollowRow(
     SwipeRow(
         key = e.uuid,
         group = swipeGroup,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().landing(e.uuid),
         shape = RoundedCornerShape(
             topStart = if (isFirst) 28.dp else 0.dp, topEnd = if (isFirst) 28.dp else 0.dp,
             bottomStart = if (isLast) 28.dp else 0.dp, bottomEnd = if (isLast) 28.dp else 0.dp
@@ -379,12 +365,7 @@ private fun FollowRow(
                     .semantics { contentDescription = if (e.isDone) "برگرداندن" else "ثبت نتیجه" },
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    Modifier.size(24.dp).clip(CircleShape)
-                        .background(if (e.isDone) extra.note else Color.Transparent)
-                        .border(1.5.dp, if (e.isDone) extra.note else Color(0xFFC2C2C6), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) { if (e.isDone) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(15.dp)) }
+                TickCircle(e.isDone || Landing.ticked == e.uuid, 24.dp, closed = Outcomes.isUnfinished(e))
             }
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -392,13 +373,15 @@ private fun FollowRow(
                 val byName = e.type == EntryType.DEAL && !e.hidden && item.contactName.isNotBlank()
                 val about = if (byName) e.content.substringAfter('\n', "").replace('\n', ' ').trim() else ""
                 Text(
-                    if (byName) item.contactName else followTitle(e), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    if (byName) item.contactName else followTitle(e), fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (e.isDone) extra.mutedText else MaterialTheme.colorScheme.onSurface
                 )
                 val due = FollowUps.dueOf(e)
+                val sofar = Outcomes.label(e)
+                if (sofar.isNotEmpty() && !e.hidden) Text(sofar, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, color = extra.noteText)
                 if (due != null) Text(
                     if (Meeting.isMeeting(e)) Meeting.whenLabel(due) else "${PersianDate.formatShortDate(due)} · ${PersianDate.formatTime(due)}",
-                    fontSize = 15.5.sp, lineHeight = 21.sp, maxLines = 1,
+                    fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1,
                     color = if (!e.isDone && due < now) extra.red else extra.mutedText
                 )
                 val amount = if (e.type == EntryType.DEAL && !e.hidden) {
@@ -409,7 +392,7 @@ private fun FollowRow(
                     if (!byName) Icon(NotesGlyphs.People, contentDescription = null, tint = extra.mutedText, modifier = Modifier.size(17.dp))
                     Text(
                         listOfNotNull(item.contactName.takeIf { it.isNotBlank() && !byName }, amount, about.ifEmpty { null }).joinToString(" · "),
-                        fontSize = 15.sp, lineHeight = 20.sp, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
             }

@@ -1,5 +1,7 @@
 package ir.sarvak.app.data.repo
 
+import ir.sarvak.app.util.plainError
+import ir.sarvak.app.util.ActionLane
 import ir.sarvak.app.util.PersianDate
 import android.content.Context
 import android.net.Uri
@@ -29,6 +31,9 @@ import ir.sarvak.app.util.ParsedAppleNote
 import ir.sarvak.app.util.ParsedImportedNote
 import ir.sarvak.app.util.PhoneUtils
 import ir.sarvak.app.util.ActionLanes
+import ir.sarvak.app.util.Outcome
+import ir.sarvak.app.util.OutcomeKind
+import ir.sarvak.app.util.Outcomes
 import ir.sarvak.app.util.RichNoteUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -205,33 +210,37 @@ class SarvakRepository(private val context: Context) {
     }
 
     suspend fun toggleEntryDone(entry: EntryEntity): EntryEntity = withContext(Dispatchers.IO) {
-        val updated = entry.copy(isDone = !entry.isDone, updatedAt = System.currentTimeMillis(), needsSync = true)
+        val updated = entry.copy(isDone = !entry.isDone, tagsCsv = Outcomes.reopen(entry.tagsCsv), updatedAt = System.currentTimeMillis(), needsSync = true)
         db.upsertEntry(updated, markNeedsSync = true)
         updated
     }
 
-    /** نتیجه‌ی پیگیری: انجام شد یا یادآوری دوباره؛ متن نتیجه به‌صورت یادداشت جدا ثبت می‌شود. */
-    suspend fun recordOutcome(entry: EntryEntity, done: Boolean, remindAt: Long?, result: String): EntryEntity = withContext(Dispatchers.IO) {
+    /** نتیجه‌ی یک پیگیری. خروجی دوم کار تازه‌ای است که از راه دیگر ادامه می‌دهد؛ متن نتیجه یادداشت جدا می‌شود. */
+    suspend fun recordOutcome(entry: EntryEntity, out: Outcome): Pair<EntryEntity, EntryEntity?> = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
+        val again = out.kind == OutcomeKind.AGAIN
         val updated = entry.copy(
-            isDone = done,
-            dueAt = remindAt ?: entry.dueAt,
-            reminderAt = remindAt ?: entry.reminderAt,
-            updatedAt = now,
-            needsSync = true
+            isDone = !again,
+            tagsCsv = if (again) Outcomes.nextRound(entry) else Outcomes.close(entry, out.kind),
+            dueAt = if (again) out.at ?: entry.dueAt else entry.dueAt,
+            reminderAt = if (again) out.at ?: entry.reminderAt else entry.reminderAt,
+            updatedAt = now, needsSync = true
         )
         db.upsertEntry(updated, markNeedsSync = true)
-        if (result.isNotBlank()) {
-            db.upsertEntry(
-                EntryEntity(
-                    contactUuid = entry.contactUuid, type = EntryType.NOTE, folderUuid = entry.folderUuid,
-                    isLocked = entry.isLocked, content = "نتیجه‌ی پیگیری: ${result.trim()}",
-                    createdAt = now, updatedAt = now
-                ),
-                markNeedsSync = true
-            )
-        }
-        updated
+        if (out.result.isNotBlank()) db.upsertEntry(
+            EntryEntity(
+                contactUuid = entry.contactUuid, type = EntryType.NOTE, folderUuid = entry.folderUuid,
+                isLocked = entry.isLocked, content = "نتیجه‌ی پیگیری: ${out.result.trim()}",
+                createdAt = now, updatedAt = now
+            ),
+            markNeedsSync = true
+        )
+        val next = if (out.kind != OutcomeKind.OTHER_WAY) null else EntryEntity(
+            contactUuid = entry.contactUuid, type = EntryType.ACTION, content = out.next.trim(), folderUuid = entry.folderUuid, isLocked = entry.isLocked,
+            tagsCsv = Outcomes.nextRound(entry), dueAt = out.at, reminderAt = out.at, priority = entry.priority,
+            createdAt = now + 1, updatedAt = now
+        ).also { db.upsertEntry(it, markNeedsSync = true) }
+        updated to next
     }
 
     /** سنجاق‌کردن نباید یادداشت دیروز را «امروز» نشان دهد؛ Supabase تغییرات را با همین تاریخ پیدا می‌کند. */
@@ -303,10 +312,22 @@ class SarvakRepository(private val context: Context) {
 
     suspend fun moveEntriesToFolder(uuids: Collection<String>, folderUuid: String?) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        for (u in uuids) {
-            val e = db.getEntryByUuid(u) ?: continue
-            db.upsertEntry(e.copy(folderUuid = folderUuid, updatedAt = now, needsSync = true), markNeedsSync = true)
-        }
+        // صدها یادداشت یک‌جا: همه در یک تراکنش، تا سریع باشد و نیمه‌کاره نماند
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            for (u in uuids) {
+                val e = db.getEntryByUuid(u) ?: continue
+                db.upsertEntry(e.copy(folderUuid = folderUuid, updatedAt = now, needsSync = true), markNeedsSync = true)
+            }
+            sql.setTransactionSuccessful()
+        } finally { sql.endTransaction() }
+    }
+
+    /** فقط دسته‌ی اقدام عوض می‌شود؛ خود نوشته دست نمی‌خورد. */
+    suspend fun setActionLane(uuid: String, lane: ActionLane) = withContext(Dispatchers.IO) {
+        val e = db.getEntryByUuid(uuid) ?: return@withContext
+        db.upsertEntry(e.copy(tagsCsv = ActionLanes.put(e.tagsCsv, lane), updatedAt = System.currentTimeMillis(), needsSync = true), markNeedsSync = true)
     }
 
     suspend fun setEntriesPinned(uuids: Collection<String>, pinned: Boolean) = withContext(Dispatchers.IO) {
@@ -705,7 +726,7 @@ class SarvakRepository(private val context: Context) {
                 uploadedMedia = uploadedMedia
             )
         } catch (e: Exception) {
-            SyncResult(false, e.message ?: "خطا در همگام‌سازی با سرور.")
+            SyncResult(false, plainError(e))
         }
     }
 
@@ -794,7 +815,7 @@ class SarvakRepository(private val context: Context) {
                 uploadedMedia = uploadedMedia
             )
         } catch (e: Exception) {
-            SyncResult(false, e.message ?: "خطا در همگام‌سازی با Supabase.")
+            SyncResult(false, plainError(e))
         }
     }
 
@@ -851,7 +872,7 @@ class SarvakRepository(private val context: Context) {
         if (db.getAllContacts(includeDeleted = true).isNotEmpty()) return@withContext
         val now = System.currentTimeMillis()
         val sample = ContactEntity(
-            name = "نمونه سروک",
+            name = "نمونه Kin",
             phone = "09120000000",
             phoneNormalized = "09120000000",
             company = "راهنمای سریع",
@@ -868,7 +889,7 @@ class SarvakRepository(private val context: Context) {
             EntryEntity(
                 contactUuid = sample.uuid,
                 type = EntryType.NOTE,
-                title = "به سروک ۳.۰ (طراحی شیشه‌ای اپل نوت) خوش آمدید!",
+                title = "به Kin خوش آمدید!",
                 content = "☐ طراحی شیشه‌ای Liquid Glass و انیمیشن‌های اپل\n☐ ۴ حالت نمایش (فهرست، فشرده، گالری ۲ ستونه، گروه تاریخ)\n☐ قفل یادداشت‌ها با اثر انگشت و رمز ۴ رقمی\n☐ ویرایشگر حرفه‌ای شبیه اپل نوت (تیتر، بولد، هایلایت، چک‌لیست)\n#راهنما #شروع",
                 folderUuid = "folder-personal",
                 tagsCsv = "راهنما,شروع",

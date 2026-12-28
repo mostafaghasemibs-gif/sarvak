@@ -1,5 +1,9 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.rounded.MoreHoriz
 import android.content.Intent
@@ -215,8 +219,8 @@ fun AppleSmartFolderCard(
                 }
                 Text(
                     text = PersianDate.toPersianDigits(count.toString()),
-                    fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-                    fontSize = 24.sp,
+                    fontFamily = ir.sarvak.app.ui.theme.AppFont,
+                    fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -224,8 +228,8 @@ fun AppleSmartFolderCard(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = title,
-                fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-                fontSize = 14.sp,
+                fontFamily = ir.sarvak.app.ui.theme.AppFont,
+                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isDark) Color(0xFFEBEBF5).copy(alpha = 0.78f) else Color(0xFF5C5C60),
                 maxLines = 1
@@ -246,8 +250,8 @@ fun TypePill(type: EntryType) {
         Text(
             text = type.label,
             color = fg,
-            fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-            fontSize = 12.sp,
+            fontFamily = ir.sarvak.app.ui.theme.AppFont,
+            fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
@@ -260,8 +264,8 @@ fun SmallBadge(text: String, bg: Color, fg: Color) {
         Text(
             text = text,
             color = fg,
-            fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-            fontSize = 12.sp,
+            fontFamily = ir.sarvak.app.ui.theme.AppFont,
+            fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
         )
@@ -273,9 +277,13 @@ fun VoiceNoteBubble(
     isPlaying: Boolean,
     progress: Float,
     durationMs: Int?,
-    onTogglePlay: () -> Unit
+    onTogglePlay: () -> Unit,
+    color: Color = Color.Unspecified,
+    ink: Color = Color.Unspecified
 ) {
     val extra = LocalSarvakColors.current
+    // پیشرفت صدا پله‌پله نمی‌پرد
+    val shown by animateFloatAsState(progress, tween(120, easing = LinearEasing), label = "voiceProgress")
     val waveHeights = listOf(0.35f, 0.7f, 0.5f, 0.9f, 0.45f, 0.8f, 0.6f, 0.95f, 0.4f, 0.75f, 0.55f, 0.85f, 0.5f, 0.65f, 0.35f, 0.7f, 0.45f, 0.8f)
 
     val inf = rememberInfiniteTransition(label = "voice")
@@ -288,10 +296,10 @@ fun VoiceNoteBubble(
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = extra.noteSoft,
+        color = if (color == Color.Unspecified) extra.noteSoft else color,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp)
+            .padding(top = if (color == Color.Unspecified) 6.dp else 0.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -323,14 +331,14 @@ fun VoiceNoteBubble(
             ) {
                 waveHeights.forEachIndexed { idx, baseH ->
                     val frac = idx.toFloat() / waveHeights.size
-                    val active = frac <= progress
+                    val active = frac <= shown
                     val animScale = if (isPlaying && active) pulse else 1f
                     Box(
                         modifier = Modifier
                             .width(3.dp)
                             .height((22f * baseH * animScale).dp.coerceAtLeast(4.dp))
                             .clip(RoundedCornerShape(99.dp))
-                            .background(if (active) extra.note else extra.mutedText.copy(alpha = 0.4f))
+                            .background(if (active) extra.note else (if (ink == Color.Unspecified) extra.mutedText else ink).copy(alpha = 0.4f))
                     )
                 }
             }
@@ -338,7 +346,7 @@ fun VoiceNoteBubble(
             Text(
                 text = MediaUtils.formatDuration(durationMs),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (ink == Color.Unspecified) MaterialTheme.colorScheme.onSurface else ink
             )
         }
     }
@@ -365,7 +373,7 @@ fun PhotoBubble(localPath: String?, onClick: (String) -> Unit, onLongClick: () -
         bitmap = bmp.asImageBitmap(), contentDescription = "عکس", contentScale = ContentScale.Crop,
         modifier = touch
     ) else Box(touch.background(extra.searchBg), contentAlignment = Alignment.Center) {
-        Text("عکس روی این گوشی نیست", fontSize = 14.sp, color = extra.mutedText)
+        Text("عکس روی این گوشی نیست", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText)
     }
 }
 
@@ -546,16 +554,16 @@ fun PermissionSettingsDialog(
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
                 Text(
                     text = title,
-                    fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-                    fontSize = 16.sp,
+                    fontFamily = ir.sarvak.app.ui.theme.AppFont,
+                    fontSize = TypeSize.callout, lineHeight = TypeLine.callout,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = message,
-                    fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-                    fontSize = 15.sp,
+                    fontFamily = ir.sarvak.app.ui.theme.AppFont,
+                    fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                     color = extra.mutedText
                 )
                 Spacer(Modifier.height(16.dp))
@@ -567,16 +575,16 @@ fun PermissionSettingsDialog(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("باز کردن تنظیمات", fontFamily = ir.sarvak.app.ui.theme.Vazirmatn, fontWeight = FontWeight.SemiBold)
+                    Text("باز کردن تنظیمات", fontFamily = ir.sarvak.app.ui.theme.AppFont, fontWeight = FontWeight.SemiBold)
                 }
                 if (fallbackLabel != null && onFallback != null) {
                     Spacer(Modifier.height(6.dp))
                     TextButton(onClick = onFallback, modifier = Modifier.fillMaxWidth()) {
-                        Text(fallbackLabel, fontFamily = ir.sarvak.app.ui.theme.Vazirmatn, color = extra.action)
+                        Text(fallbackLabel, fontFamily = ir.sarvak.app.ui.theme.AppFont, color = extra.action)
                     }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("انصراف", fontFamily = ir.sarvak.app.ui.theme.Vazirmatn, color = extra.mutedText)
+                    Text("انصراف", fontFamily = ir.sarvak.app.ui.theme.AppFont, color = extra.mutedText)
                 }
             }
         }

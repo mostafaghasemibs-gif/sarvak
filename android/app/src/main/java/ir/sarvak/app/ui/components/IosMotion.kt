@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import androidx.activity.compose.PredictiveBackHandler
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.animateColorAsState
@@ -40,7 +42,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -49,6 +56,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ir.sarvak.app.ui.theme.LocalSarvakColors
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -58,8 +66,8 @@ object IosMotion {
     val CupertinoEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
     val PushSpringFloat = spring<Float>(dampingRatio = 0.85f, stiffness = 360f)
     val PushSpringIntOffset = spring<IntOffset>(dampingRatio = 0.85f, stiffness = 360f)
-    val PopoverSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 460f)
-    val ContextBounceSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 380f)
+    val PopoverSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 460f)
+    val ContextBounceSpring = spring<Float>(dampingRatio = 0.85f, stiffness = 380f)
     val PillSlideSpring = spring<Float>(dampingRatio = 0.80f, stiffness = 420f)
 }
 
@@ -142,6 +150,27 @@ fun Modifier.iosPressScale(
         )
 }
 
+/** سرعتی که از آن به بالا، کشیدن کوتاه هم برگشت حساب می‌شود. */
+private val FLING_BACK = 500.dp
+/** در ژست برگشت گوشی، صفحه پیش از رها کردن تا این اندازه کنار می‌رود. */
+private const val BACK_PEEK = 0.5f
+
+/** صبر تا کشیدنِ افقیِ رو به برگشت؛ اگر لمس یا ورق زدن بود null. */
+private suspend fun AwaitPointerEventScope.awaitEdgeDrag(down: PointerInputChange, direction: Float): Float? {
+    val slop = viewConfiguration.touchSlop
+    while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: return null
+        if (!change.pressed) return null
+        val dx = (change.position.x - down.position.x) * direction
+        val dy = abs(change.position.y - down.position.y)
+        if (dx < -slop || (dy > slop && dy > abs(dx))) return null
+        if (dx > slop && dx > dy) {
+            change.consume()
+            return dx - slop
+        }
+    }
+}
+
 /**
  * پوسته ناوبری iOS Cupertino با Parallax Push/Pop + ژست Swipe-Back تعاملی 1:1 از لبه صفحه
  */
@@ -151,6 +180,10 @@ fun CupertinoParallaxOverlay(
     onDismissed: () -> Unit,
     modifier: Modifier = Modifier,
     edgeSwipeWidthDp: Float = 28f,
+    // لبه مال برگشت است (حتی روی ردیف‌های کشیدنی) و ضربه‌ی سریعِ کوتاه هم برمی‌گرداند
+    edgeOwnsSwipe: Boolean = false,
+    // ژست برگشت خود گوشی را می‌گیرد و صفحه همراه آن حرکت می‌کند
+    followsSystemBack: Boolean = false,
     onProgressChange: (Float) -> Unit = {},
     content: @Composable BoxScope.(requestClose: () -> Unit) -> Unit
 ) {
@@ -164,6 +197,8 @@ fun CupertinoParallaxOverlay(
     var keepMounted by remember { mutableStateOf(visible) }
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val slideProgress = remember { Animatable(if (visible) 0f else 1f) }
+    // سرعت انگشت هنگام رها کردن، به فنر داده می‌شود
+    val releaseVelocity = remember { floatArrayOf(0f) }
     // فنر بدون پرش مثل ناوبری iOS: شروع سریع و توقف نرم
     val travel = spring(dampingRatio = 1f, stiffness = 500f, visibilityThreshold = 0.001f)
 
@@ -178,7 +213,8 @@ fun CupertinoParallaxOverlay(
         } else if (keepMounted) {
             dragFraction?.let { slideProgress.snapTo(it) }
             dragFraction = null
-            slideProgress.animateTo(1f, travel)
+            slideProgress.animateTo(1f, travel, releaseVelocity[0])
+            releaseVelocity[0] = 0f
             keepMounted = false
         }
     }
@@ -192,38 +228,71 @@ fun CupertinoParallaxOverlay(
 
     if (!keepMounted && !visible) return
 
+    PredictiveBackHandler(enabled = followsSystemBack && visible) { gesture ->
+        try {
+            gesture.collect { dragFraction = it.progress * BACK_PEEK }
+            dismiss()
+        } catch (cancelled: CancellationException) {
+            val from = dragFraction ?: 0f
+            scope.launch { slideProgress.snapTo(from); dragFraction = null; slideProgress.animateTo(0f, travel) }
+            throw cancelled
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { if (it.width > 0) widthPx = it.width.toFloat() }
-            .pointerInput(visible, rtl, edgeWidthPx) {
+            .pointerInput(visible, rtl, edgeWidthPx, edgeOwnsSwipe) {
                 if (!visible) return@pointerInput
+                // در گذر Initial والد زودتر از ردیف‌ها لمس را می‌بیند
+                val pass = if (edgeOwnsSwipe) PointerEventPass.Initial else PointerEventPass.Main
+                val fling = FLING_BACK.toPx()
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = pass)
                     val atEdge = if (rtl) down.position.x >= widthPx - edgeWidthPx
                         else down.position.x <= edgeWidthPx
                     if (!atEdge || slideProgress.value > 0.02f) return@awaitEachGesture
+                    val tracker = VelocityTracker()
+                    tracker.addPointerInputChange(down)
                     var distance = 0f
-                    val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
-                        if (over * direction > 0f) {
-                            change.consume()
-                            distance = over * direction
-                        }
-                    } ?: return@awaitEachGesture
+                    var id = down.id
+                    if (edgeOwnsSwipe) {
+                        distance = awaitEdgeDrag(down, direction) ?: return@awaitEachGesture
+                    } else {
+                        id = (awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                            if (over * direction > 0f) {
+                                change.consume()
+                                distance = over * direction
+                            }
+                        } ?: return@awaitEachGesture).id
+                    }
                     dragFraction = (distance / widthPx).coerceIn(0f, 1f)
-                    val ended = horizontalDrag(drag.id) { change ->
+                    var ended = false
+                    while (true) {
+                        val change = awaitPointerEvent(pass).changes.firstOrNull { it.id == id } ?: break
+                        if (change.isConsumed) break
+                        tracker.addPointerInputChange(change)
+                        if (!change.pressed) { ended = true; break }
                         distance = (distance + change.positionChange().x * direction).coerceIn(0f, widthPx)
                         dragFraction = distance / widthPx
                         change.consume()
                     }
                     val fraction = dragFraction ?: 0f
-                    if (ended && fraction > 0.30f) {
+                    val speed = if (edgeOwnsSwipe) tracker.calculateVelocity().x * direction else 0f
+                    val back = ended && when {
+                        speed > fling -> true
+                        speed < -fling -> false
+                        else -> fraction > 0.30f
+                    }
+                    if (back) {
+                        releaseVelocity[0] = (speed / widthPx).coerceAtLeast(0f)
                         dismiss()
                     } else {
                         scope.launch {
                             slideProgress.snapTo(fraction)
                             dragFraction = null
-                            slideProgress.animateTo(0f, travel)
+                            slideProgress.animateTo(0f, travel, speed / widthPx)
                         }
                     }
                 }
@@ -248,7 +317,7 @@ fun IosGlassPopoverMenu(
     content: @Composable () -> Unit
 ) {
     val scale by animateFloatAsState(
-        targetValue = if (expanded) 1f else 0.25f,
+        targetValue = if (expanded) 1f else 0.85f,
         animationSpec = if (expanded) IosMotion.PopoverSpring else tween(140, easing = IosMotion.CupertinoEasing),
         label = "popoverScale"
     )

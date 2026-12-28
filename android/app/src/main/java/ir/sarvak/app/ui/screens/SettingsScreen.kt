@@ -1,11 +1,15 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.components.ProfileRow
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.automirrored.rounded.Send
 import ir.sarvak.app.ui.components.PickCard
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.SwitchDefaults
 import ir.sarvak.app.BuildConfig
-import ir.sarvak.app.ui.components.SarvakMenuSurface
 import ir.sarvak.app.ui.components.RowChevron
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -22,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -40,21 +43,15 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import kotlinx.coroutines.launch
 import ir.sarvak.app.util.UpdateChecker
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
-import androidx.compose.material.icons.rounded.Calculate
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sort
@@ -88,20 +85,16 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import ir.sarvak.app.data.model.CheckedSortMode
 import ir.sarvak.app.data.model.CloudProvider
-import ir.sarvak.app.data.model.MathResultsMode
 import ir.sarvak.app.data.model.NoteStartStyle
 import ir.sarvak.app.data.model.NoteTextSize
 import ir.sarvak.app.data.model.NotesSortOrder
 import ir.sarvak.app.data.model.ThemeMode
 import ir.sarvak.app.data.model.UserProfile
-import ir.sarvak.app.ui.components.LiquidGlassSurface
 import ir.sarvak.app.ui.components.iosPressClickable
 import ir.sarvak.app.ui.theme.LocalSarvakColors
-import ir.sarvak.app.ui.theme.Vazirmatn
+import ir.sarvak.app.ui.theme.AppFont
 import ir.sarvak.app.util.PersianDate
 
 @Composable
@@ -117,7 +110,6 @@ fun SettingsScreen(
     sortOrder: NotesSortOrder,
     noteStartStyle: NoteStartStyle,
     checkedSortMode: CheckedSortMode,
-    mathResultsMode: MathResultsMode,
     noteTextSize: NoteTextSize,
     autoSaveNotes: Boolean,
     themeMode: ThemeMode,
@@ -142,7 +134,6 @@ fun SettingsScreen(
     onSortOrderChange: (NotesSortOrder) -> Unit,
     onNoteStartStyleChange: (NoteStartStyle) -> Unit,
     onCheckedSortModeChange: (CheckedSortMode) -> Unit,
-    onMathResultsModeChange: (MathResultsMode) -> Unit,
     onNoteTextSizeChange: (NoteTextSize) -> Unit,
     onAutoSaveChange: (Boolean) -> Unit,
     onImportPhoneContacts: () -> Unit,
@@ -195,56 +186,8 @@ fun SettingsScreen(
         )
         Spacer(Modifier.height(12.dp))
 
-        // کارت ۱: پروفایل / حساب ابری (دقیقاً مطابق مرجع Settings iOS 26)
-        Surface(
-            color = extra.cardBg,
-            shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .iosPressClickable { showCloudEditor = !showCloudEditor }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(if (isLoggedIn) Color(0xFF34C759).copy(alpha = 0.16f) else Color(0xFFE5E5EA)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
-                        contentDescription = null,
-                        tint = if (isLoggedIn) Color(0xFF248A3D) else extra.mutedText,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isLoggedIn && user.name.isNotBlank()) user.name else "حساب ابری سروک",
-                        fontFamily = Vazirmatn,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (isLoggedIn) user.email.ifBlank { "متصل به فضای ابری" } else "آفلاین روی گوشی · اتصال به کلود",
-                        fontFamily = Vazirmatn,
-                        fontSize = 13.sp,
-                        color = extra.mutedText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                RowChevron(modifier = Modifier, tint = Color(0xFFC7C7CC), size = 13.dp)
-            }
-        }
+        // کارت ۱: تصویر، اسم و موبایل؛ پیش از ورود، راه ورود را باز می‌کند
+        ProfileRow(user, isLoggedIn) { showCloudEditor = !showCloudEditor }
 
         Spacer(Modifier.height(18.dp))
 
@@ -270,18 +213,6 @@ fun SettingsScreen(
                 onClick = {
                     openPicker("شروع یادداشت جدید با", NoteStartStyle.entries.map { it.label to (it == noteStartStyle) }) {
                         onNoteStartStyleChange(NoteStartStyle.entries[it])
-                    }
-                }
-            )
-            IosSettingsDivider()
-            IosSettingsRow(
-                icon = Icons.Rounded.Calculate,
-                badgeColor = Color(0xFFFF9500),
-                label = "نتایج ریاضی",
-                value = mathResultsMode.label,
-                onClick = {
-                    openPicker("نتایج ریاضی (Math Notes)", MathResultsMode.entries.map { it.label to (it == mathResultsMode) }) {
-                        onMathResultsModeChange(MathResultsMode.entries[it])
                     }
                 }
             )
@@ -335,15 +266,15 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HorizontalDivider(thickness = 0.5.dp, color = extra.hairline)
                     if (statusMessage != null) {
-                        Text(statusMessage, fontFamily = Vazirmatn, fontSize = 12.5.sp, color = extra.mutedText)
+                        Text(statusMessage, fontFamily = AppFont, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText)
                     }
 
                     if (isLoggedIn) {
                         if (lastSyncTime > 0) {
-                            Text("آخرین همگام‌سازی: ${PersianDate.formatDateTime(lastSyncTime)}", fontFamily = Vazirmatn, fontSize = 12.sp, color = extra.mutedText)
+                            Text("آخرین همگام‌سازی: ${PersianDate.formatDateTime(lastSyncTime)}", fontFamily = AppFont, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("همگام‌سازی خودکار", fontFamily = Vazirmatn, fontSize = 14.sp)
+                            Text("همگام‌سازی خودکار", fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary)
                             Switch(checked = autoSync, onCheckedChange = onAutoSyncChange, colors = SwitchDefaults.colors(checkedTrackColor = extra.note))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -377,7 +308,7 @@ fun SettingsScreen(
                     }
                     if (!isLoggedIn) {
                         TextButton(onClick = { showOtherLogin = !showOtherLogin }) {
-                            Text(if (showOtherLogin) "بستن روش‌های دیگر" else "روش‌های دیگر (ایمیل، سرور دلخواه، Supabase)", color = extra.mutedText, fontSize = 12.5.sp)
+                            Text(if (showOtherLogin) "بستن روش‌های دیگر" else "روش‌های دیگر (ایمیل، سرور دلخواه، Supabase)", color = extra.mutedText, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote)
                         }
                     }
                     if (!isLoggedIn && showOtherLogin) {
@@ -391,8 +322,8 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = provider.label,
-                                    fontFamily = Vazirmatn,
-                                    fontSize = 12.5.sp,
+                                    fontFamily = AppFont,
+                                    fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (sel) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -406,12 +337,12 @@ fun SettingsScreen(
                             OutlinedButton(onClick = onCopySupabaseSql, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
                                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("کپی SQL", fontSize = 12.sp)
+                                Text("کپی SQL", fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1)
                             }
                             OutlinedButton(onClick = onShareSupabaseSql, shape = RoundedCornerShape(10.dp)) {
                                 Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("ارسال", fontSize = 12.sp)
+                                Text("ارسال", fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1)
                             }
                         }
                         OutlinedTextField(value = supaUrlInput, onValueChange = { supaUrlInput = it }, label = { Text("Supabase Project URL") }, singleLine = true, shape = RoundedCornerShape(12.dp), textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr), modifier = Modifier.fillMaxWidth())
@@ -434,7 +365,7 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (isRegisterMode) "ساخت حساب و اتصال" else "ورود و همگام‌سازی") }
                     } else {
-                        OutlinedTextField(value = urlInput, onValueChange = { urlInput = it }, label = { Text("آدرس سرور سروک") }, singleLine = true, shape = RoundedCornerShape(12.dp), textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = urlInput, onValueChange = { urlInput = it }, label = { Text("آدرس سرور Kin") }, singleLine = true, shape = RoundedCornerShape(12.dp), textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr), modifier = Modifier.fillMaxWidth())
                         TextButton(onClick = { onTestServer(urlInput) }, enabled = !isBusy && urlInput.isNotBlank()) { Text("تست اتصال", color = extra.noteText) }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("ورود", fontWeight = if (!isRegisterMode) FontWeight.Bold else FontWeight.Normal, color = if (!isRegisterMode) extra.noteText else extra.mutedText, modifier = Modifier.clickable { isRegisterMode = false })
@@ -457,7 +388,7 @@ fun SettingsScreen(
                 }
             }
         }
-        IosSettingsFootnote("یادداشت‌ها و آدم‌های شما بین دستگاه‌های متصل همگام می‌شوند.")
+        IosSettingsFootnote("یادداشت‌ها و اشخاص شما بین دستگاه‌های متصل همگام می‌شوند.")
 
         Spacer(Modifier.height(18.dp))
 
@@ -515,7 +446,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Spacer(Modifier.width(44.dp))
-                    Text("حذف رمز قفل", fontFamily = Vazirmatn, fontSize = 15.5.sp, color = extra.red)
+                    Text("حذف رمز قفل", fontFamily = AppFont, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.red)
                 }
             }
             IosSettingsDivider()
@@ -542,6 +473,12 @@ fun SettingsScreen(
         IosSettingsFootnote("پیامک بانک، حساب‌ها، انواع هزینه و انواع درآمد.")
 
         Spacer(Modifier.height(18.dp))
+        IosSettingsCard {
+            IosSettingsRow(icon = Icons.Rounded.Sms, badgeColor = Color(0xFF007AFF), label = "متن پیامک‌ها") { ir.sarvak.app.ui.components.SmsUi.texts = true }
+        }
+        IosSettingsFootnote("متن آماده‌ی اقدام، جلسه، معامله، هدف و بازخورد برای فرستادن به افراد.")
+
+        Spacer(Modifier.height(18.dp))
         CallCard()
 
         Spacer(Modifier.height(18.dp))
@@ -562,6 +499,7 @@ private fun ReminderCard() {
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     fun allowed() = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
     var ring by remember { mutableStateOf(prefs.ringOnTime) }
+    var swoosh by remember { mutableStateOf(prefs.sendSound) }
     var enabled by remember { mutableStateOf(allowed()) }
     androidx.compose.runtime.DisposableEffect(owner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event -> if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) enabled = allowed() }
@@ -569,6 +507,8 @@ private fun ReminderCard() {
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
     IosSettingsCard {
+        IosSettingsSwitchRow(icon = Icons.AutoMirrored.Rounded.Send, badgeColor = Color(0xFF007AFF), label = "صدای فرستادن", checked = swoosh, onCheckedChange = { swoosh = it; prefs.sendSound = it; if (it) ir.sarvak.app.util.SendSound.play(context) })
+        IosSettingsDivider()
         IosSettingsSwitchRow(icon = Icons.Rounded.NotificationsActive, badgeColor = Color(0xFFFF3B30), label = "زنگ سر وقت", checked = ring, onCheckedChange = { ring = it; prefs.ringOnTime = it })
         IosSettingsDivider()
         if (enabled) IosSettingsRow(icon = Icons.Rounded.PlayArrow, badgeColor = Color(0xFF34C759), label = "امتحان یادآوری") {
@@ -581,7 +521,7 @@ private fun ReminderCard() {
         }
     }
     IosSettingsFootnote(
-        if (!enabled) "اعلان سروک در گوشی بسته است و هیچ یادآوری‌ای نمی‌رسد. بزنید و روشنش کنید."
+        if (!enabled) "اعلان Kin در گوشی بسته است و هیچ یادآوری‌ای نمی‌رسد. بزنید و روشنش کنید."
         else if (ring) "در زمان جلسه، اقدام یا هدف، گوشی تا ۴۵ ثانیه زنگ می‌زند. اگر گوشی بی‌صدا باشد زنگ نمی‌زند."
         else "در زمان جلسه، اقدام یا هدف فقط یک اعلان می‌آید."
     )
@@ -625,7 +565,7 @@ private fun CallCard() {
     }
     IosSettingsFootnote(
         if (refused) "گوشی اجازه‌ی تلفن و فهرست تماس‌ها را نداد. ردیف بالا را بزنید و در بخش مجوزها هر دو را روشن کنید."
-        else "بعد از تماس با کسی که در سروک دارید، اعلانی می‌آید که صفحه‌ی او را باز می‌کند. شماره‌ها از گوشی بیرون نمی‌روند."
+        else "بعد از تماس با کسی که او را در یک پوشه (مثل خانواده یا دوستان) گذاشته‌اید، اعلانی می‌آید که صفحه‌ی او را باز می‌کند. برای بقیه اعلانی نمی‌آید. شماره‌ها از گوشی بیرون نمی‌روند."
     )
 }
 
@@ -677,10 +617,10 @@ private fun UpdateCard() {
         when (step) {
             UpdateStep.AVAILABLE -> "یک بار بزنید؛ خودش دانلود می‌کند و صفحه‌ی نصب را می‌آورد. اطلاعات شما سر جایش می‌ماند."
             UpdateStep.DOWNLOADING -> "می‌توانید در برنامه بگردید؛ دانلود ادامه دارد."
-            UpdateStep.NEEDS_PERMISSION -> "گوشی یک بار اجازه می‌خواهد. گزینه‌ی سروک را روشن کنید و برگردید."
+            UpdateStep.NEEDS_PERMISSION -> "گوشی یک بار اجازه می‌خواهد. گزینه‌ی Kin را روشن کنید و برگردید."
             UpdateStep.READY -> "در صفحه‌ی باز شده «نصب» یا «به‌روزرسانی» را بزنید. اطلاعات شما سر جایش می‌ماند."
             UpdateStep.DOWNLOAD_FAILED -> "دانلود کامل نشد. اینترنت را بررسی کنید یا با مرورگر دانلود کنید."
-            UpdateStep.CHECK_FAILED -> "به صفحه‌ی انتشار سروک وصل نشدیم. اینترنت را بررسی کنید."
+            UpdateStep.CHECK_FAILED -> "به صفحه‌ی انتشار Kin وصل نشدیم. اینترنت را بررسی کنید."
             else -> "نسخه‌ی نصب‌شده: ${PersianDate.toPersianDigits(BuildConfig.VERSION_NAME)}"
         }
     )
@@ -729,8 +669,8 @@ private fun IosSettingsRow(
         Spacer(Modifier.width(14.dp))
         Text(
             text = label,
-            fontFamily = Vazirmatn,
-            fontSize = 15.5.sp,
+            fontFamily = AppFont,
+            fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
             fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
@@ -740,8 +680,8 @@ private fun IosSettingsRow(
         if (value != null) {
             Text(
                 text = value,
-                fontFamily = Vazirmatn,
-                fontSize = 14.5.sp,
+                fontFamily = AppFont,
+                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                 color = extra.mutedText,
                 maxLines = 1
             )
@@ -778,8 +718,8 @@ private fun IosSettingsSwitchRow(
         Spacer(Modifier.width(14.dp))
         Text(
             text = label,
-            fontFamily = Vazirmatn,
-            fontSize = 15.5.sp,
+            fontFamily = AppFont,
+            fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
@@ -798,9 +738,9 @@ private fun IosSettingsFootnote(text: String) {
     val extra = LocalSarvakColors.current
     Text(
         text = text,
-        fontFamily = Vazirmatn,
-        fontSize = 12.5.sp,
-        lineHeight = 18.sp,
+        fontFamily = AppFont,
+        fontSize = TypeSize.footnote,
+        lineHeight = TypeLine.footnote,
         color = extra.mutedText,
         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
     )

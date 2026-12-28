@@ -1,5 +1,12 @@
 package ir.sarvak.app.ui.navigation
 
+import ir.sarvak.app.util.plainError
+import ir.sarvak.app.ui.components.CloudLink
+import androidx.compose.ui.unit.Density
+import ir.sarvak.app.util.SmsText
+import ir.sarvak.app.ui.components.SmsUi
+import ir.sarvak.app.ui.components.SmsHost
+import ir.sarvak.app.util.ActionLane
 import ir.sarvak.app.util.ActionSubtaskCodec
 import ir.sarvak.app.ui.components.GlassHost
 import androidx.compose.runtime.key
@@ -151,6 +158,12 @@ import ir.sarvak.app.util.ActionLanes
 import ir.sarvak.app.util.FollowUps
 import ir.sarvak.app.util.Meeting
 import ir.sarvak.app.util.PersonLock
+import ir.sarvak.app.util.SendSound
+import ir.sarvak.app.util.Outcome
+import ir.sarvak.app.util.OutcomeKind
+import ir.sarvak.app.ui.components.GlassCards
+import ir.sarvak.app.ui.components.Landing
+import ir.sarvak.app.ui.components.OutcomeCard
 import ir.sarvak.app.util.hidden
 import ir.sarvak.app.util.isLocked
 import ir.sarvak.app.ui.components.LockedCover
@@ -167,7 +180,7 @@ import java.util.UUID
 import kotlin.math.abs
 
 private enum class MainTab(val label: String, val icon: ImageVector) {
-    CONTACTS("آدم‌ها", NotesGlyphs.People),
+    CONTACTS("اشخاص", NotesGlyphs.People),
     NOTES("یادداشت‌ها", NotesGlyphs.Note),
     OVERVIEW("پیگیری‌ها", NotesGlyphs.CheckList),
     SETTINGS("تنظیمات", Icons.Rounded.Settings)
@@ -178,6 +191,9 @@ private data class MeetingForm(val entry: EntryEntity?, val dayStart: Long?)
 
 /** بعد از این مدت دور بودن از برنامه، گفتگوی قفل دوباره رمز می‌خواهد. */
 internal var relockAfterMs = 60_000L
+
+/** کارت ثبت اول سر جایش می‌نشیند، بعد کارت پیامک باز می‌شود. */
+private const val SETTLE_MS = 650L
 
 @Composable
 fun SarvakMain(
@@ -201,6 +217,7 @@ fun SarvakMain(
     var peopleSelecting by remember { mutableStateOf(false) }
     var meetingForm by remember { mutableStateOf<MeetingForm?>(null) }
     var actionForm by remember { mutableStateOf<ActionForm?>(null) }
+    var outcomeFor by remember { mutableStateOf<EntryEntity?>(null) }
     var summaries by remember { mutableStateOf<List<ContactSummary>>(emptyList()) }
     var personTexts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var allNotes by remember { mutableStateOf<List<NoteWithMeta>>(emptyList()) }
@@ -216,7 +233,7 @@ fun SarvakMain(
     var sortOrder by remember { mutableStateOf(repository.prefs.notesSortOrder) }
     var noteStartStyle by remember { mutableStateOf(repository.prefs.noteStartStyle) }
     var checkedSortMode by remember { mutableStateOf(repository.prefs.checkedSortMode) }
-    var mathResultsMode by remember { mutableStateOf(repository.prefs.mathResultsMode) }
+    val mathResultsMode = remember { repository.prefs.mathResultsMode }
     var noteTextSize by remember { mutableStateOf(repository.prefs.noteTextSize) }
     var autoSaveNotes by remember { mutableStateOf(repository.prefs.autoSaveNotes) }
     var customCategories by remember { mutableStateOf(repository.prefs.customContactCategories) }
@@ -271,7 +288,6 @@ fun SarvakMain(
     // پیامک
     var pendingSmsEntryUuid by remember { mutableStateOf<String?>(null) }
     var chatChoices by remember { mutableStateOf(repository.prefs.chatChoices) }
-    var contactTouches by remember { mutableStateOf(repository.prefs.contactTouches) }
     var awaitSmsReturn by remember { mutableStateOf(false) }
     var showSmsConfirmBanner by remember { mutableStateOf(false) }
 
@@ -322,6 +338,7 @@ fun SarvakMain(
         }
     }
 
+    var cloudBroken by remember { mutableStateOf(false) }
     fun triggerSync(silent: Boolean = false) {
         if (!repository.prefs.isLoggedIn) {
             if (!silent) {
@@ -340,26 +357,47 @@ fun SarvakMain(
             isSyncing = false
             lastSyncTime = repository.prefs.lastSyncTime
             reloadAll()
-            if (!silent || !res.ok) {
+            cloudBroken = !res.ok
+            if (!silent) {
                 settingsStatus = if (res.ok) "همگام‌سازی انجام شد." else res.message
-                Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                withContext(Dispatchers.Main) { Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show() }
             }
         }
     }
 
-    fun syncReminder(e: EntryEntity) = ReminderScheduler.sync(context, e)
-
-    fun touchContact(uuid: String) {
-        contactTouches = contactTouches + (uuid to System.currentTimeMillis())
-        repository.prefs.contactTouches = contactTouches
+    // وصل نبودن فقط با نشان کوچک بالای صفحه گفته می‌شود؛ با برگشتن اینترنت خودش دوباره همگام می‌شود
+    LaunchedEffect(cloudBroken, isLoggedIn) { CloudLink.retry = if (cloudBroken && isLoggedIn) ({ if (!isSyncing) triggerSync(silent = false) }) else null }
+    DisposableEffect(Unit) {
+        val net = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val watch = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { scope.launch { if (cloudBroken) { delay(1500); if (!repository.prefs.autoSync) cloudBroken = false else if (!isSyncing) triggerSync(silent = true) } } }
+            override fun onLost(network: android.net.Network) { scope.launch { cloudBroken = true } }
+        }
+        val watching = runCatching { net.registerDefaultNetworkCallback(watch) }.isSuccess
+        onDispose { if (watching) runCatching { net.unregisterNetworkCallback(watch) } }
     }
+
+    fun syncReminder(e: EntryEntity) = ReminderScheduler.sync(context, e)
 
     fun openSms(contact: ContactEntity, entryUuid: String, body: String) {
         if (PhoneUtils.openSmsComposer(context, contact.phone, body)) {
-            touchContact(contact.uuid)
             pendingSmsEntryUuid = entryUuid
             awaitSmsReturn = true
             showSmsConfirmBanner = false
+        }
+    }
+
+    /**
+     * نکته همان‌طور که هست به پیامک می‌رود؛ بقیه اول با متن مناسب گیرنده نشان داده می‌شوند.
+     * تا کاربر به پیامک نرفته، چیزی «پیامک‌شده» حساب نمی‌شود.
+     */
+    fun askSms(contact: ContactEntity, entry: EntryEntity) {
+        val kind = SmsText.kindOf(entry)
+        if (kind != null) { SmsUi.draft = SmsUi.Draft(entry, contact, kind); return }
+        scope.launch {
+            repository.updateSmsStatus(entry, SmsStatus.OPENED, contact.phone)
+            reloadAll()
+            openSms(contact, entry.uuid, entry.content)
         }
     }
 
@@ -504,10 +542,12 @@ fun SarvakMain(
                 repository.saveFullEntry(updated)
             } else {
                 val cid = activeContactUuid ?: return@launch
-                repository.addOrUpdateEntry(
+                val saved = repository.addOrUpdateEntry(
                     contactUuid = cid, type = EntryType.NOTE, content = "تصویر پیوست‌شده",
                     mediaType = "image", mediaUuid = mUuid, mediaLocalPath = file.absolutePath, mediaName = file.name
                 )
+                Landing.send(saved.uuid, card = false)
+                SendSound.play(context)
             }
             cameraTargetIsEditor = false
             reloadAll()
@@ -641,16 +681,17 @@ fun SarvakMain(
         }
     }
 
+    var micThen by remember { mutableStateOf<() -> Unit>({}) }
     val micPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchVoiceStartAsync()
+        if (granted) micThen()
         else if (isPermanentlyDenied(Manifest.permission.RECORD_AUDIO)) permDialogKind = "mic"
         else Toast.makeText(context, "برای ضبط صدا، مجوز میکروفون را تایید کنید.", Toast.LENGTH_SHORT).show()
     }
 
-    fun startVoice(forEditor: Boolean) {
-        voiceTargetIsEditor = forEditor
+    fun withMic(then: () -> Unit) {
+        micThen = then
         when {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> launchVoiceStartAsync()
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> then()
             isPermanentlyDenied(Manifest.permission.RECORD_AUDIO) -> permDialogKind = "mic"
             else -> {
                 repository.prefs.markPermissionRequested(Manifest.permission.RECORD_AUDIO)
@@ -658,6 +699,11 @@ fun SarvakMain(
                     .onFailure { permDialogKind = "mic" }
             }
         }
+    }
+
+    fun startVoice(forEditor: Boolean) {
+        voiceTargetIsEditor = forEditor
+        withMic(::launchVoiceStartAsync)
     }
 
     fun stopVoiceSave() {
@@ -678,11 +724,13 @@ fun SarvakMain(
                 repository.saveFullEntry(updated)
             } else {
                 val cid = activeContactUuid ?: return@launch
-                repository.addOrUpdateEntry(
+                val saved = repository.addOrUpdateEntry(
                     contactUuid = cid, type = EntryType.NOTE, content = "یادداشت صوتی",
                     mediaType = "audio", mediaUuid = mUuid, mediaLocalPath = file.absolutePath,
                     mediaName = file.name, mediaDurationMs = durationMs
                 )
+                Landing.send(saved.uuid, card = false)
+                SendSound.play(context)
             }
             reloadAll()
             if (repository.prefs.autoSync && repository.prefs.isLoggedIn) triggerSync(true)
@@ -758,30 +806,46 @@ fun SarvakMain(
                 base.copy(
                     contactUuid = who?.uuid ?: NoteScope.STANDALONE,
                     title = Meeting.TITLE, content = Meeting.content(draft.topic), dueAt = draft.at,
-                    reminderAt = if (draft.remind) Meeting.reminderFor(draft.at, now) else null,
-                    sentViaSms = base.sentViaSms || draft.sendSms,
-                    smsStatus = if (draft.sendSms) SmsStatus.OPENED else base.smsStatus,
-                    smsSentAt = if (draft.sendSms) now else base.smsSentAt,
-                    smsPhone = if (draft.sendSms) who?.phone else base.smsPhone
+                    reminderAt = if (draft.remind) Meeting.reminderFor(draft.at, now) else null
                 )
             )
             syncReminder(saved)
+            Landing.send(saved.uuid)
+            if (existing == null) SendSound.play(context)
             reloadAll()
-            if (draft.sendSms && who != null) openSms(who, saved.uuid, Meeting.smsText(draft.at, draft.topic))
             if (repository.prefs.autoSync && repository.prefs.isLoggedIn) triggerSync(true)
+            if (draft.sendSms && who != null) { delay(SETTLE_MS); askSms(who, saved) }
         }
     }
 
-    fun recordOutcome(entry: EntryEntity, done: Boolean, remindAt: Long?, result: String) {
-        if (remindAt != null) ensureNotificationPermission()
+    fun recordOutcome(entry: EntryEntity, out: Outcome) {
+        if (out.at != null) ensureNotificationPermission()
         scope.launch {
-            val updated = repository.recordOutcome(entry, done, remindAt, result)
+            val (updated, next) = repository.recordOutcome(entry, out)
             syncReminder(updated)
+            next?.let { syncReminder(it) }
+            if (out.kind == OutcomeKind.DONE) {
+                // اول تیک دیده شود، بعد کار از فهرست برود
+                delay(130)
+                Landing.ticked = entry.uuid
+                delay(600)
+            } else if (out.kind != OutcomeKind.NO_RESULT) {
+                Landing.send(next?.uuid ?: updated.uuid)
+                SendSound.play(context)
+            }
             reloadAll()
-            undo = (if (done) "انجام شد" else "یادآوری تنظیم شد") to suspend {
-                val back = updated.copy(isDone = entry.isDone, dueAt = entry.dueAt, reminderAt = entry.reminderAt, updatedAt = System.currentTimeMillis(), needsSync = true)
+            Landing.ticked = null
+            val said = when (out.kind) {
+                OutcomeKind.DONE -> "انجام شد"
+                OutcomeKind.AGAIN -> "دوباره یادآوری می‌شود"
+                OutcomeKind.OTHER_WAY -> "کار تازه ثبت شد"
+                OutcomeKind.NO_RESULT -> "بی‌نتیجه بسته شد"
+            }
+            undo = said to suspend {
+                val back = updated.copy(isDone = entry.isDone, tagsCsv = entry.tagsCsv, dueAt = entry.dueAt, reminderAt = entry.reminderAt, updatedAt = System.currentTimeMillis(), needsSync = true)
                 repository.saveFullEntry(back)
                 syncReminder(back)
+                next?.let { ReminderScheduler.cancel(context, it.uuid); repository.deleteEntries(listOf(it.uuid)) }
                 reloadAll()
             }
             if (repository.prefs.autoSync && repository.prefs.isLoggedIn) triggerSync(true)
@@ -806,14 +870,13 @@ fun SarvakMain(
         if (plan.due != null) ensureNotificationPermission()
         scope.launch {
             val who = plan.contact?.takeIf { plan.sms }
-            val planned = applyPlan(existing, plan)
-            val saved = repository.saveFullEntry(
-                if (who == null) planned else planned.copy(sentViaSms = true, smsStatus = SmsStatus.OPENED, smsSentAt = System.currentTimeMillis(), smsPhone = who.phone)
-            )
+            val saved = repository.saveFullEntry(applyPlan(existing, plan))
             syncReminder(saved)
+            Landing.send(saved.uuid)
+            if (existing == null) SendSound.play(context)
             reloadAll()
-            if (who != null) openSms(who, saved.uuid, saved.content)
             if (repository.prefs.autoSync && repository.prefs.isLoggedIn) triggerSync(true)
+            if (who != null) { delay(SETTLE_MS); askSms(who, saved) }
         }
     }
 
@@ -895,7 +958,6 @@ fun SarvakMain(
     // همیشه پیش از صفحه‌ها ثبت می‌شود تا بکِ داخل پوشه‌ها اولویت داشته باشد.
     BackHandler(enabled = currentTab != MainTab.CONTACTS && !isShowingNoteEditor && !isShowingTimeline) { currentTab = MainTab.CONTACTS }
     if (isShowingNoteEditor) BackHandler { closeNoteEditor() }
-    else if (isShowingTimeline) BackHandler { closeTimeline() }
 
     // فقط هنگام رسم خوانده می‌شود تا انیمیشن روان بماند
     fun overlayProgress() = maxOf(timelineProgress, editorProgress).coerceIn(0f, 1f)
@@ -1012,7 +1074,7 @@ fun SarvakMain(
                                 scope.launch {
                                     repository.moveEntriesToFolder(uuids, folderUuid)
                                     reloadAll()
-                                    Toast.makeText(context, "یادداشت‌ها منتقل شدند.", Toast.LENGTH_SHORT).show()
+                                    withContext(Dispatchers.Main) { Toast.makeText(context, "یادداشت‌ها منتقل شدند.", Toast.LENGTH_SHORT).show() }
                                 }
                             },
                             onBatchPin = { uuids, pinned ->
@@ -1056,7 +1118,6 @@ fun SarvakMain(
                             navigationEnabled = currentTab == MainTab.CONTACTS && !isShowingTimeline && !isShowingNoteEditor,
                             summaries = summaries,
                             personTexts = personTexts,
-                            contactTouches = contactTouches,
                             customCategories = customCategories,
                             onCreateCustomCategory = { label, colorIdx ->
                                 val key = "custom_${System.currentTimeMillis()}"
@@ -1153,7 +1214,14 @@ fun SarvakMain(
                                 if (item?.entry?.hidden != true) actionForm = form
                                 else requireUnlockOrRun("گفتگو با ${item.contactName}") { actionForm = form.copy(item = item.copy(entry = item.entry.copy(veiled = false))) }
                             },
-                            onOutcome = { entry, done, remindAt, result -> recordOutcome(entry, done, remindAt, result) },
+                            onMoveLane = { uuid, lane ->
+                                scope.launch {
+                                    repository.setActionLane(uuid, lane)
+                                    reloadAll()
+                                    if (repository.prefs.autoSync && repository.prefs.isLoggedIn) triggerSync(true)
+                                }
+                            },
+                            onOutcome = { entry, out -> recordOutcome(entry, out) },
                             onReopen = { entry ->
                                 scope.launch {
                                     syncReminder(repository.toggleEntryDone(entry))
@@ -1174,7 +1242,6 @@ fun SarvakMain(
                             sortOrder = sortOrder,
                             noteStartStyle = noteStartStyle,
                             checkedSortMode = checkedSortMode,
-                            mathResultsMode = mathResultsMode,
                             noteTextSize = noteTextSize,
                             autoSaveNotes = autoSaveNotes,
                             themeMode = themeMode,
@@ -1197,7 +1264,7 @@ fun SarvakMain(
                                     isSyncing = false
                                     settingsStatus = res.fold(
                                         onSuccess = { "اتصال به سرور برقرار شد!" },
-                                        onFailure = { "خطا در اتصال: ${it.message}" }
+                                        onFailure = { "خطا در اتصال: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1214,7 +1281,7 @@ fun SarvakMain(
                                             supabaseAnonKey = repository.prefs.supabaseAnonKey
                                             "اتصال به پروژه Supabase برقرار شد! حالا می‌توانید ثبت‌نام یا ورود کنید."
                                         },
-                                        onFailure = { "خطا در اتصال به Supabase: ${it.message}" }
+                                        onFailure = { "خطا در اتصال به Supabase: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1233,7 +1300,7 @@ fun SarvakMain(
                                             settingsStatus = "ورود موفق! همگام‌سازی شروع شد..."
                                             triggerSync(silent = false)
                                         },
-                                        onFailure = { settingsStatus = "خطا در ورود: ${it.message}" }
+                                        onFailure = { settingsStatus = "خطا در ورود: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1244,7 +1311,7 @@ fun SarvakMain(
                                     isSyncing = false
                                     res.fold(
                                         onSuccess = { onSent(); settingsStatus = "کد پیامک شد." },
-                                        onFailure = { settingsStatus = it.message ?: "ارسال کد ناموفق بود." }
+                                        onFailure = { settingsStatus = plainError(it, "ارسال کد ناموفق بود.") }
                                     )
                                 }
                             },
@@ -1263,7 +1330,7 @@ fun SarvakMain(
                                             settingsStatus = "ورود موفق! همگام‌سازی شروع شد..."
                                             triggerSync(silent = false)
                                         },
-                                        onFailure = { settingsStatus = it.message ?: "ورود ناموفق بود." }
+                                        onFailure = { settingsStatus = plainError(it, "ورود ناموفق بود.") }
                                     )
                                 }
                             },
@@ -1282,7 +1349,7 @@ fun SarvakMain(
                                             settingsStatus = "حساب کاربری ساخته شد!"
                                             triggerSync(silent = false)
                                         },
-                                        onFailure = { settingsStatus = "خطا در ساخت حساب: ${it.message}" }
+                                        onFailure = { settingsStatus = "خطا در ساخت حساب: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1302,7 +1369,7 @@ fun SarvakMain(
                                             settingsStatus = "ورود به Supabase موفق بود! همگام‌سازی شروع شد..."
                                             triggerSync(silent = false)
                                         },
-                                        onFailure = { settingsStatus = "خطا در ورود: ${it.message}" }
+                                        onFailure = { settingsStatus = "خطا در ورود: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1326,7 +1393,7 @@ fun SarvakMain(
                                                 settingsStatus = "ثبت‌نام انجام شد! ایمیل تأیید برای شما ارسال شد؛ پس از تأیید ایمیل وارد شوید (یا در تنظیمات Auth گزینه Confirm email را خاموش کنید)."
                                             }
                                         },
-                                        onFailure = { settingsStatus = "خطا در ساخت حساب: ${it.message}" }
+                                        onFailure = { settingsStatus = "خطا در ساخت حساب: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1355,7 +1422,6 @@ fun SarvakMain(
                             onSortOrderChange = { repository.prefs.notesSortOrder = it; sortOrder = it },
                             onNoteStartStyleChange = { repository.prefs.noteStartStyle = it; noteStartStyle = it },
                             onCheckedSortModeChange = { repository.prefs.checkedSortMode = it; checkedSortMode = it },
-                            onMathResultsModeChange = { repository.prefs.mathResultsMode = it; mathResultsMode = it },
                             onNoteTextSizeChange = { repository.prefs.noteTextSize = it; noteTextSize = it },
                             onAutoSaveChange = { repository.prefs.autoSaveNotes = it; autoSaveNotes = it },
                             onImportPhoneContacts = { requestImportPhoneContacts() },
@@ -1414,6 +1480,9 @@ fun SarvakMain(
             )
 
             // کشوی شناور پایین (Liquid Glass) در همه تب‌ها برای دسترسی سریع بین مخاطبان و یادداشت‌ها
+            // مثل آیفون، نام‌های این نوار با متن درشت گوشی بزرگ نمی‌شوند تا بریده نشوند
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1f))) {
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1439,7 +1508,7 @@ fun SarvakMain(
                         val tabWidth = maxWidth / tabs.size
                         val indicatorX = animateDpAsState(
                             targetValue = tabWidth * selectedIdx,
-                            animationSpec = spring(dampingRatio = 0.80f, stiffness = 400f),
+                            animationSpec = spring(dampingRatio = 0.86f, stiffness = 400f),
                             label = "bottomTabPillSlide"
                         )
                         Box(
@@ -1524,6 +1593,7 @@ fun SarvakMain(
                     }
                 }
             }
+            }
 
             }
 
@@ -1539,6 +1609,8 @@ fun SarvakMain(
             // لایه تایم‌لاین مخاطب با پارالاکس واقعی و Swipe-Back تعاملی 1:1
             CupertinoParallaxOverlay(
                 visible = isShowingTimeline,
+                edgeOwnsSwipe = true,
+                followsSystemBack = !isShowingNoteEditor,
                 onDismissed = { closeTimeline() },
                 onProgressChange = { timelineProgress = it }
             ) { requestClose ->
@@ -1576,23 +1648,27 @@ fun SarvakMain(
                         if (reminderAt != null) ensureNotificationPermission()
                         scope.launch {
                             val now = System.currentTimeMillis()
+                            // فقط پیام کوتاه بی‌واسطه می‌رود؛ بقیه بعد از دیدن متنشان
+                            val direct = sendSms && type == EntryType.NOTE
                             val saved = repository.addOrUpdateEntry(
                                 contactUuid = currentContact.uuid, type = type, content = content,
                                 amount = amount, dueAt = dueAt, reminderAt = reminderAt,
                                 priority = priority, repeatRule = repeatRule, subtasksJson = subtasksJson,
-                                sentViaSms = sendSms,
-                                smsStatus = if (sendSms) SmsStatus.OPENED else SmsStatus.NONE,
-                                smsSentAt = if (sendSms) now else null,
-                                smsPhone = if (sendSms) currentContact.phone.ifBlank { null } else null
+                                sentViaSms = direct,
+                                smsStatus = if (direct) SmsStatus.OPENED else SmsStatus.NONE,
+                                smsSentAt = if (direct) now else null,
+                                smsPhone = if (direct) currentContact.phone.ifBlank { null } else null
                             )
                             if (reminderAt != null && reminderAt > now) {
                                 syncReminder(saved)
                             }
+                            // نوشته‌ی کوتاه از جعبه‌ی پایین می‌پرد؛ بقیه از کارت خودشان می‌آیند
+                            Landing.send(saved.uuid, card = GlassCards.leftWithSend())
+                            SendSound.play(context)
                             reloadAll()
-                            if (sendSms) {
-                                openSms(currentContact, saved.uuid, content)
-                            }
+                            if (direct) openSms(currentContact, saved.uuid, content)
                             if (repository.prefs.autoSync && repository.prefs.isLoggedIn) triggerSync(true)
+                            if (sendSms && !direct) { delay(SETTLE_MS); askSms(currentContact, saved) }
                         }
                     },
                     onUpdateEntry = { entry, newContent, newAmount, newDueAt, newReminderAt, newPriority, newRepeatRule, newSubtasksJson ->
@@ -1613,18 +1689,20 @@ fun SarvakMain(
                                 existingUuid = entry.uuid, existingCreatedAt = entry.createdAt
                             )
                             syncReminder(updated)
+                            Landing.send(updated.uuid)
                             reloadAll()
                         }
                     },
                     onConvertEntryType = { entry, newType ->
                         scope.launch {
-                            repository.saveFullEntry(entry.copy(type = newType))
+                            // در گفتگوی یک فرد، اقدام تازه به همان فرد سپرده است
+                            repository.saveFullEntry(entry.copy(type = newType, tagsCsv = if (newType == EntryType.ACTION) ActionLanes.put(entry.tagsCsv, ActionLane.GIVEN) else entry.tagsCsv))
                             reloadAll()
-                            Toast.makeText(context, "به ${newType.label} تبدیل شد.", Toast.LENGTH_SHORT).show()
                         }
                     },
                     onToggleDone = { entry ->
-                        scope.launch {
+                        if (entry.type == EntryType.ACTION && !entry.isDone) outcomeFor = entry
+                        else scope.launch {
                             val updated = repository.toggleEntryDone(entry)
                             syncReminder(updated)
                             reloadAll()
@@ -1637,16 +1715,9 @@ fun SarvakMain(
                             chatChoices = chatChoices + (currentContact.uuid to channel.name)
                             repository.prefs.chatChoices = chatChoices
                         }
-                        touchContact(currentContact.uuid)
                     },
                     onSaveMeeting = { existing, draft -> saveMeeting(existing, draft.copy(contact = currentContact)) },
-                    onSendEntrySms = { entry ->
-                        scope.launch {
-                            repository.updateSmsStatus(entry, SmsStatus.OPENED, currentContact.phone)
-                            reloadAll()
-                            openSms(currentContact, entry.uuid, if (Meeting.isMeeting(entry)) Meeting.smsText(entry.dueAt!!, Meeting.topic(entry)) else entry.content)
-                        }
-                    },
+                    onSendEntrySms = { entry -> askSms(currentContact, entry) },
                     onConfirmSmsStatus = { entry, status ->
                         scope.launch {
                             repository.updateSmsStatus(entry, status, currentContact.phone)
@@ -1685,6 +1756,7 @@ fun SarvakMain(
                     autoSaveEnabled = autoSaveNotes,
                     isRecordingVoice = isRecordingVoice && voiceTargetIsEditor,
                     recordingSeconds = recordingSeconds,
+                    onNeedMic = ::withMic,
                     onBack = { requestClose() },
                     onNewNote = { createNewStandaloneNote(ed.folderUuid) },
                     onSave = { updated ->
@@ -1861,13 +1933,29 @@ fun SarvakMain(
                 people = summaries.map { it.contact },
                 onClose = { plan -> actionForm = null; if (plan != null) saveAction(e, plan) },
                 onOpenPerson = e?.takeIf { form.item.contactName.isNotBlank() }?.let { old -> { plan -> actionForm = null; if (plan != null) saveAction(old, plan); openFollowItem(old) } },
-                onDone = e?.takeIf { !it.isDone }?.let { old -> { plan -> actionForm = null; recordOutcome(plan?.let { applyPlan(old, it) } ?: old, true, null, "") } },
+                onDone = e?.takeIf { !it.isDone }?.let { old -> { plan -> actionForm = null; if (plan != null) saveAction(old, plan); outcomeFor = plan?.let { applyPlan(old, it) } ?: old } },
                 onDelete = e?.let { { actionForm = null; deleteEntriesWithUndo(listOf(it.uuid)) } }
             )
         }
     }
 
+    outcomeFor?.let { e ->
+        OutcomeCard(
+            entry = e, title = if (Meeting.isMeeting(e)) Meeting.topic(e).ifBlank { Meeting.TITLE } else e.content.lineSequence().firstOrNull { it.isNotBlank() } ?: e.type.label,
+            onDismiss = { outcomeFor = null }, onOutcome = { out -> outcomeFor = null; recordOutcome(e, out) }
+        )
+    }
+
     MoneyHost { message, back -> undo = message to back }
+
+    SmsHost { d, text ->
+        scope.launch {
+            val current = timelineEntries.firstOrNull { it.uuid == d.entry.uuid } ?: d.entry
+            repository.updateSmsStatus(current, SmsStatus.OPENED, d.contact.phone)
+            reloadAll()
+            openSms(d.contact, d.entry.uuid, text)
+        }
+    }
 
     meetingForm?.let { form ->
         val now = remember(form) { System.currentTimeMillis() }

@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -206,6 +208,6 @@ private fun ActionCircle(action: SwipeAction, modifier: Modifier, progress: () -
         Box(Modifier.size(48.dp).clip(CircleShape).drawBehind { drawRect(action.color) }, contentAlignment = Alignment.Center) {
             Icon(action.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
         }
-        Text(action.label, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, color = LocalSarvakColors.current.mutedText)
+        Text(action.label, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 1, color = LocalSarvakColors.current.mutedText)
     }
 }
