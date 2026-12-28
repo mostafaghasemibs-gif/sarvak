@@ -89,7 +89,7 @@ fun HubRecentRow(label: String, date: String, onLongClick: () -> Unit, onClick: 
 /** تیتر بخش؛ با [onToggle] باز و بسته می‌شود. */
 @Composable
 fun HubSectionHeader(title: String, collapsed: Boolean = false, showChevron: Boolean = true, onToggle: (() -> Unit)? = null) {
-    val rotation by animateFloatAsState(if (collapsed) 180f else 0f, spring(dampingRatio = 0.80f, stiffness = 400f), label = "sectionChevron")
+    val rotation by animateFloatAsState(if (collapsed) 180f else 0f, spring(dampingRatio = 0.9f, stiffness = 400f), label = "sectionChevron")
     Row(
         Modifier
             .fillMaxWidth()

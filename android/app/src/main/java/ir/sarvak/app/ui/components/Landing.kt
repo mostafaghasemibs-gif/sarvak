@@ -80,7 +80,7 @@ fun Modifier.landing(id: String): Modifier = composed {
     LaunchedEffect(stamp) {
         if (move.value < 1f) {
             if (isNew && card) move.animateTo(1f, tween(620))
-            else move.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 300f))
+            else move.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 300f))
         }
     }
     Modifier
@@ -107,7 +107,7 @@ fun Modifier.landing(id: String): Modifier = composed {
 fun TickCircle(done: Boolean, size: Dp, modifier: Modifier = Modifier, closed: Boolean = false) {
     val extra = LocalSarvakColors.current
     val color = if (closed) extra.mutedText else extra.note
-    val fill by animateFloatAsState(if (done) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 420f), label = "tickFill")
+    val fill by animateFloatAsState(if (done) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 420f), label = "tickFill")
     val draw by animateFloatAsState(if (done) 1f else 0f, tween(if (done) 260 else 90, delayMillis = if (done) 90 else 0), label = "tickDraw")
     val ring = remember { Animatable(1f) }
     val before = remember { booleanArrayOf(done) }

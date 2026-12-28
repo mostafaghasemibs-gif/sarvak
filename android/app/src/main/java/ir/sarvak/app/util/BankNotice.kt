@@ -118,14 +118,24 @@ object BankNotice {
             // مبلغ روی صفحه‌ی قفل دیده نمی‌شود
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_stat_note).setContentTitle("تراکنش تازه").build())
-        if (saved != null) builder.setSilent(true).setTimeoutAfter(2_500L)
-        else {
+        // پاسخ متنی باید بتواند داخل این Intent نوشته شود
+        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val reply = PendingIntent.getBroadcast(app, id, act(app, ACTION_NOTE, tx.uuid), PendingIntent.FLAG_UPDATE_CURRENT or mutable)
+        fun write(label: String, input: RemoteInput) =
+            builder.addAction(NotificationCompat.Action.Builder(0, label, reply).addRemoteInput(input).setAllowGeneratedReplies(false).build())
+        if (saved != null) {
+            builder.setSilent(true)
+            // اگر فقط نوعش را زده، هنوز جا دارد توضیحش را بنویسد
+            if (!tx.transfer && tx.note.isEmpty()) {
+                write("افزودن توضیح", RemoteInput.Builder(KEY_NOTE).setLabel(question).build())
+                builder.setTimeoutAfter(10 * 60_000L)
+            } else builder.setTimeoutAfter(2_500L)
+        } else {
             builder.setSound(NoticeTone.uri(app)).setVibrate(VIBRATION)
-            // پاسخ متنی باید بتواند داخل این Intent نوشته شود
-            val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-            val reply = PendingIntent.getBroadcast(app, id, act(app, ACTION_NOTE, tx.uuid), PendingIntent.FLAG_UPDATE_CURRENT or mutable)
-            val input = RemoteInput.Builder(KEY_NOTE).setLabel(question).setChoices(app.ledger.setup.kinds(tx.isIn).take(4).toTypedArray<CharSequence>()).build()
-            builder.addAction(NotificationCompat.Action.Builder(0, "نوشتن", reply).addRemoteInput(input).setAllowGeneratedReplies(false).build())
+            // لمس نوع، آن را در کادر می‌گذارد تا پیش از فرستادن بشود توضیح هم نوشت
+            val input = RemoteInput.Builder(KEY_NOTE).setLabel(question).setChoices(app.ledger.setup.kinds(tx.isIn).take(4).toTypedArray<CharSequence>())
+                .setEditChoicesBeforeSending(RemoteInput.EDIT_CHOICES_BEFORE_SENDING_ENABLED).build()
+            write("نوشتن", input)
             builder.addAction(0, "بین حساب‌های خودم", PendingIntent.getBroadcast(app, id, act(app, ACTION_TRANSFER, tx.uuid), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         }
         runCatching { manager.notify(id, builder.build()) }

@@ -80,8 +80,10 @@ class Ledger(private val db: SarvakDatabase, private val prefs: Preferences) {
         val tx = find(uuid) ?: return null
         val words = text.trim()
         if (words.isEmpty()) return tx
-        val kind = setup.kinds(tx.isIn).filter { it in words }.maxByOrNull { it.length }
-        return tx.copy(kind = kind ?: tx.kind, note = if (words == kind) "" else words, transfer = false).also { save(it) }
+        // توضیحی که بعد از انتخاب نوع می‌آید، نوع را عوض نمی‌کند
+        val later = tx.kind.isNotEmpty() && tx.note.isEmpty()
+        val kind = if (later) tx.kind else setup.kinds(tx.isIn).filter { it in words }.maxByOrNull { it.length } ?: tx.kind
+        return tx.copy(kind = kind, note = if (words == kind) "" else words, transfer = false).also { save(it) }
     }
 
     fun markTransfer(uuid: String): MoneyTx? = find(uuid)?.copy(transfer = true, kind = "")?.also { save(it) }

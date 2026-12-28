@@ -1,5 +1,6 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.components.imePaddingUnderCards
 import ir.sarvak.app.ui.components.PickCard
 import ir.sarvak.app.ui.components.NameCard
 import ir.sarvak.app.ui.components.CardTools
@@ -439,7 +440,7 @@ fun NotesBrowserScreen(
                         LaunchedEffect(searching) { noteListState.scrollToItem(0) }
                         LazyColumn(
                             state = noteListState,
-                            modifier = Modifier.fillMaxSize().imePadding(),
+                            modifier = Modifier.fillMaxSize().imePaddingUnderCards(),
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (searching) 6.dp else 69.dp, bottom = if (selectMode) 108.dp else 96.dp),
                             verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
@@ -930,7 +931,7 @@ fun NotesBrowserScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .imePadding()
+                    .imePaddingUnderCards()
                     .padding(horizontal = 28.dp, vertical = 12.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1044,8 +1045,8 @@ fun NotesBrowserScreen(
     }
 
     moveTargetUuids?.let { uuids ->
-        PickCard("به کدام پوشه برود؟", folders.map { it.name }, -1, onDismiss = { moveTargetUuids = null }) {
-            onMoveNotesToFolder(uuids, folders[it].uuid)
+        PickCard("به کدام پوشه برود؟", listOf("بدون پوشه") + folders.map { it.name }, -1, onDismiss = { moveTargetUuids = null }) {
+            onMoveNotesToFolder(uuids, if (it == 0) null else folders[it - 1].uuid)
             moveTargetUuids = null
             selectMode = false
             selectedUuids = emptySet()

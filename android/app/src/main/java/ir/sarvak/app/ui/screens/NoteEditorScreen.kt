@@ -329,7 +329,7 @@ fun NoteEditorScreen(
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (pullDownPx.value > 0f) {
-                    pullDownPx.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 360f))
+                    pullDownPx.animateTo(0f, spring(dampingRatio = 0.92f, stiffness = 360f))
                 }
                 return Velocity.Zero
             }
@@ -1169,7 +1169,7 @@ fun NoteEditorScreen(
                     // Undo فقط وقتی تاریخچه ویرایش وجود دارد با انیمیشن فنری ظاهر می‌شود
                     AnimatedVisibility(
                         visible = isEditingMode && undoStack.isNotEmpty(),
-                        enter = expandHorizontally(spring(dampingRatio = 0.80f, stiffness = 420f), expandFrom = Alignment.End, clip = false) + scaleIn(IosMotion.ContextBounceSpring, initialScale = 0.5f) + fadeIn(tween(150)),
+                        enter = expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f), expandFrom = Alignment.End, clip = false) + scaleIn(IosMotion.ContextBounceSpring, initialScale = 0.5f) + fadeIn(tween(150)),
                         exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 520f), shrinkTowards = Alignment.End, clip = false) + scaleOut(tween(150), targetScale = 0.5f) + fadeOut(tween(110))
                     ) {
                         Box(Modifier.padding(end = 10.dp)) { EditorGlassCircle(onClick = { performUndo() }) {
@@ -1230,7 +1230,7 @@ fun NoteEditorScreen(
                     // دکمه طلایی دایره‌ای ✓ (44dp دقیقاً مشابه مرجع)
                     AnimatedVisibility(
                         visible = isEditingMode,
-                        enter = expandHorizontally(spring(dampingRatio = 0.80f, stiffness = 420f), expandFrom = Alignment.End, clip = false) + scaleIn(IosMotion.ContextBounceSpring, initialScale = 0.5f) + fadeIn(tween(150)),
+                        enter = expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f), expandFrom = Alignment.End, clip = false) + scaleIn(IosMotion.ContextBounceSpring, initialScale = 0.5f) + fadeIn(tween(150)),
                         exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 520f), shrinkTowards = Alignment.End, clip = false) + scaleOut(tween(150), targetScale = 0.5f) + fadeOut(tween(110))
                     ) {
                         Box(
@@ -1553,7 +1553,7 @@ private fun SlidingStyleSegmentedBar(
         val segmentWidth = maxWidth / styles.size
         val indicatorOffset by animateDpAsState(
             targetValue = segmentWidth * selectedIndex,
-            animationSpec = spring(dampingRatio = 0.80f, stiffness = 420f),
+            animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
             label = "aaPillSlide"
         )
 

@@ -100,7 +100,7 @@ fun NotePeekContextOverlay(
     LaunchedEffect(note) {
         if (note != null) {
             shown = note
-            progress.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 430f))
+            progress.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 430f))
         } else if (shown != null) {
             progress.animateTo(0f, spring(dampingRatio = 1f, stiffness = 700f))
             shown = null

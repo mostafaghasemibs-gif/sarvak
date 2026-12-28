@@ -32,6 +32,10 @@ import ir.sarvak.app.util.SmsText
 
 private val TONES = listOf("رسمی", "صمیمی")
 
+/** پیامک یک اقدام می‌تواند هر کدام از این‌ها باشد؛ ستون خود اقدام عوض نمی‌شود. */
+private val ACTION_KINDS = listOf(SmsKind.GIVEN, SmsKind.MINE, SmsKind.REMIND)
+private val ACTION_CHOICES = listOf("به او سپرده‌ام", "کار خودم", "یادآوری")
+
 /** کارت‌های پیامک از هر جای برنامه باز می‌شوند. */
 object SmsUi {
     data class Draft(val entry: EntryEntity, val contact: ContactEntity, val kind: SmsKind)
@@ -56,21 +60,23 @@ private fun SmsDraftCard(draft: SmsUi.Draft, prefs: Preferences, onDismiss: () -
     val keyboard = LocalSoftwareKeyboardController.current
     var friendly by remember { mutableStateOf(prefs.isFriendly(draft.contact.uuid)) }
     // تغییر دستی هر لحن جدا نگه داشته می‌شود تا با عوض کردن لحن گم نشود
-    val edited = remember { mutableStateMapOf<Boolean, String>() }
+    val edited = remember { mutableStateMapOf<Pair<SmsKind, Boolean>, String>() }
+    var kind by remember { mutableStateOf(draft.kind) }
     var always by remember { mutableStateOf<String?>(null) }
-    fun keep() { always?.let { SmsText.save(prefs, draft.kind, friendly, it) }; always = null }
+    fun keep() { always?.let { SmsText.save(prefs, kind, friendly, it) }; always = null }
 
     GlassCard(onLeave = { if (always != null) keep() else onDismiss() }) {
         val template = always
-        if (template != null) TemplateEditor(draft.kind, friendly, template, { always = it }) { keep() }
+        if (template != null) TemplateEditor(kind, friendly, template, { always = it }) { keep() }
         else {
             // همین‌جا ساخته می‌شود تا تغییر متن همیشگی همان لحظه دیده شود
-            val text = edited[friendly] ?: SmsText.compose(SmsText.template(prefs, draft.kind, friendly), draft.entry, draft.contact)
+            val text = edited[kind to friendly] ?: SmsText.compose(SmsText.template(prefs, kind, friendly), draft.entry, draft.contact)
             CardHeader(Icons.Outlined.Sms, "پیامک به ${draft.contact.name}")
+            if (draft.kind in ACTION_KINDS) CardPills(ACTION_CHOICES, ACTION_KINDS.indexOf(kind)) { kind = ACTION_KINDS[it] }
             CardSegments(TONES, if (friendly) 1 else 0) { friendly = it == 1; prefs.setFriendly(draft.contact.uuid, friendly) }
-            CardField(text, "متن پیامک", "متن پیامک", maxLines = 12) { edited[friendly] = it }
+            CardField(text, "متن پیامک", "متن پیامک", maxLines = 12) { edited[kind to friendly] = it }
             CardTools(enabled = text.isNotBlank(), onDone = { keyboard?.hide(); onSend(text.trim()) }, label = "رفتن به پیامک") {
-                CardTool(Icons.Outlined.EditNote, "متن همیشگی") { keyboard?.hide(); always = SmsText.template(prefs, draft.kind, friendly) }
+                CardTool(Icons.Outlined.EditNote, "متن همیشگی") { keyboard?.hide(); always = SmsText.template(prefs, kind, friendly) }
                 val parts = SmsText.parts(text.trim())
                 if (parts > 1) Text("${PersianDate.toPersianDigits(parts.toString())} پیامک", fontSize = 13.sp, maxLines = 1, color = LocalSarvakColors.current.mutedText)
             }

@@ -1,5 +1,11 @@
 package ir.sarvak.app.ui.components
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.composed
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberCoroutineScope
@@ -121,6 +127,17 @@ fun rememberCardSend(): () -> Unit {
 
 private val openCards = mutableStateListOf<GlassEntry>()
 
+/**
+ * فاصله‌ی کیبورد فقط برای نوشتنِ خودِ صفحه. کیبوردی که برای کارتِ روی صفحه باز شده، چیزی را زیرش
+ * بالا نمی‌برد تا بعد از ثبت هم چیزی یک‌باره پایین نیفتد.
+ */
+fun Modifier.imePaddingUnderCards(): Modifier = composed {
+    val up = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val held = remember { booleanArrayOf(false) }
+    if (openCards.any { !it.leaving }) held[0] = true else if (!up) held[0] = false
+    if (held[0]) Modifier else Modifier.imePadding()
+}
+
 object GlassCards {
     /** همین حالا کارتی با تیک ثبت بسته شده و در راه جای خودش است. */
     fun leftWithSend(): Boolean = openCards.any { it.sent }
@@ -147,7 +164,7 @@ fun GlassHost() {
 @Composable
 private fun GlassFrame(card: GlassEntry) {
     val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f)) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
     val focus = LocalFocusManager.current
     val gone = remember { Animatable(0f) }
     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -164,11 +181,22 @@ private fun GlassFrame(card: GlassEntry) {
         openCards.remove(card)
     }
     BackHandler(enabled = !card.leaving) { card.leave() }
+    // کارتی که راه افتاده، با بسته شدن کیبورد جابه‌جا نمی‌شود
+    val keyboardNow = WindowInsets.ime
+    val steady = remember(keyboardNow) {
+        object : WindowInsets {
+            private var last = 0
+            override fun getBottom(density: Density) = if (card.leaving) last else keyboardNow.getBottom(density).also { last = it }
+            override fun getTop(density: Density) = 0
+            override fun getLeft(density: Density, layoutDirection: LayoutDirection) = 0
+            override fun getRight(density: Density, layoutDirection: LayoutDirection) = 0
+        }
+    }
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = enter.value.coerceIn(0f, 1f) * if (card.sent && card.leaving) 1f else 1f - gone.value }.then(if (card.leaving) Modifier.clearAndSetSemantics { } else Modifier)) {
         // پرده کنار کارت است نه دور آن، تا صفحه‌خوان کارت را یک دکمه‌ی بزرگ نبیند
         if (card.leaving) { if (card.sent) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - (gone.value * 1.6f).coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.28f))) }
         else Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)).clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "بستن") { card.leave() })
-        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().systemBarsPadding().windowInsetsPadding(steady).padding(horizontal = 24.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
             LiquidGlassSurface(
                 shape = RoundedCornerShape(30.dp), elevation = 18.dp, alphaLight = 1f, alphaDark = 1f,
                 modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth().onGloballyPositioned { bounds = it.boundsInRoot() }.graphicsLayer {

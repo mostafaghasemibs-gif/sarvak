@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.rounded.MoreHoriz
 import android.content.Intent
@@ -278,6 +280,8 @@ fun VoiceNoteBubble(
     ink: Color = Color.Unspecified
 ) {
     val extra = LocalSarvakColors.current
+    // پیشرفت صدا پله‌پله نمی‌پرد
+    val shown by animateFloatAsState(progress, tween(120, easing = LinearEasing), label = "voiceProgress")
     val waveHeights = listOf(0.35f, 0.7f, 0.5f, 0.9f, 0.45f, 0.8f, 0.6f, 0.95f, 0.4f, 0.75f, 0.55f, 0.85f, 0.5f, 0.65f, 0.35f, 0.7f, 0.45f, 0.8f)
 
     val inf = rememberInfiniteTransition(label = "voice")
@@ -325,7 +329,7 @@ fun VoiceNoteBubble(
             ) {
                 waveHeights.forEachIndexed { idx, baseH ->
                     val frac = idx.toFloat() / waveHeights.size
-                    val active = frac <= progress
+                    val active = frac <= shown
                     val animScale = if (isPlaying && active) pulse else 1f
                     Box(
                         modifier = Modifier

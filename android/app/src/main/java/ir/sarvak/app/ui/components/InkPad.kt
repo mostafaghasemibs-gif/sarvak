@@ -207,7 +207,7 @@ fun InkPad(page: InkPage, canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit
     val color = if (tool == InkTool.MARKER) markerColor else penColor
 
     val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 420f)) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
     BackHandler { if (picks.isNotEmpty()) picks = emptyList() else onClose() }
     fun use(next: InkTool) { tool = next; picks = emptyList() }
     fun change(new: (InkStroke) -> InkStroke?) {

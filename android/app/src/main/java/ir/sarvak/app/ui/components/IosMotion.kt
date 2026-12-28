@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import androidx.activity.compose.PredictiveBackHandler
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.animateColorAsState
@@ -64,8 +66,8 @@ object IosMotion {
     val CupertinoEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
     val PushSpringFloat = spring<Float>(dampingRatio = 0.85f, stiffness = 360f)
     val PushSpringIntOffset = spring<IntOffset>(dampingRatio = 0.85f, stiffness = 360f)
-    val PopoverSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 460f)
-    val ContextBounceSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 380f)
+    val PopoverSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 460f)
+    val ContextBounceSpring = spring<Float>(dampingRatio = 0.85f, stiffness = 380f)
     val PillSlideSpring = spring<Float>(dampingRatio = 0.80f, stiffness = 420f)
 }
 
@@ -150,6 +152,8 @@ fun Modifier.iosPressScale(
 
 /** سرعتی که از آن به بالا، کشیدن کوتاه هم برگشت حساب می‌شود. */
 private val FLING_BACK = 500.dp
+/** در ژست برگشت گوشی، صفحه پیش از رها کردن تا این اندازه کنار می‌رود. */
+private const val BACK_PEEK = 0.5f
 
 /** صبر تا کشیدنِ افقیِ رو به برگشت؛ اگر لمس یا ورق زدن بود null. */
 private suspend fun AwaitPointerEventScope.awaitEdgeDrag(down: PointerInputChange, direction: Float): Float? {
@@ -178,6 +182,8 @@ fun CupertinoParallaxOverlay(
     edgeSwipeWidthDp: Float = 28f,
     // لبه مال برگشت است (حتی روی ردیف‌های کشیدنی) و ضربه‌ی سریعِ کوتاه هم برمی‌گرداند
     edgeOwnsSwipe: Boolean = false,
+    // ژست برگشت خود گوشی را می‌گیرد و صفحه همراه آن حرکت می‌کند
+    followsSystemBack: Boolean = false,
     onProgressChange: (Float) -> Unit = {},
     content: @Composable BoxScope.(requestClose: () -> Unit) -> Unit
 ) {
@@ -221,6 +227,17 @@ fun CupertinoParallaxOverlay(
     }
 
     if (!keepMounted && !visible) return
+
+    PredictiveBackHandler(enabled = followsSystemBack && visible) { gesture ->
+        try {
+            gesture.collect { dragFraction = it.progress * BACK_PEEK }
+            dismiss()
+        } catch (cancelled: CancellationException) {
+            val from = dragFraction ?: 0f
+            scope.launch { slideProgress.snapTo(from); dragFraction = null; slideProgress.animateTo(0f, travel) }
+            throw cancelled
+        }
+    }
 
     Box(
         modifier = modifier
@@ -300,7 +317,7 @@ fun IosGlassPopoverMenu(
     content: @Composable () -> Unit
 ) {
     val scale by animateFloatAsState(
-        targetValue = if (expanded) 1f else 0.25f,
+        targetValue = if (expanded) 1f else 0.85f,
         animationSpec = if (expanded) IosMotion.PopoverSpring else tween(140, easing = IosMotion.CupertinoEasing),
         label = "popoverScale"
     )

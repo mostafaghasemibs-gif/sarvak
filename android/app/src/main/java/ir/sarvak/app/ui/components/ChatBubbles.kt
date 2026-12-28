@@ -478,7 +478,7 @@ fun FlyingBubble(flight: SendFlight, onLanded: () -> Unit) {
             withTimeoutOrNull(900) { snapshotFlow { Landing.rect.takeIf { Landing.stamp != flight.stamp } }.first { it != null && it.height > 0f } }
                 ?.let {
                     launch { slide.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 210f)) }
-                    rise.animateTo(1f, spring(dampingRatio = 0.64f, stiffness = 230f))
+                    rise.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 230f))
                 }
         } finally { Landing.flown = Landing.stamp; Landing.ghost = false; onLanded() }
     }

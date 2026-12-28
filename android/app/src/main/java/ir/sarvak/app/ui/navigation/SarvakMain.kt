@@ -943,7 +943,6 @@ fun SarvakMain(
     // همیشه پیش از صفحه‌ها ثبت می‌شود تا بکِ داخل پوشه‌ها اولویت داشته باشد.
     BackHandler(enabled = currentTab != MainTab.CONTACTS && !isShowingNoteEditor && !isShowingTimeline) { currentTab = MainTab.CONTACTS }
     if (isShowingNoteEditor) BackHandler { closeNoteEditor() }
-    else if (isShowingTimeline) BackHandler { closeTimeline() }
 
     // فقط هنگام رسم خوانده می‌شود تا انیمیشن روان بماند
     fun overlayProgress() = maxOf(timelineProgress, editorProgress).coerceIn(0f, 1f)
@@ -1060,7 +1059,7 @@ fun SarvakMain(
                                 scope.launch {
                                     repository.moveEntriesToFolder(uuids, folderUuid)
                                     reloadAll()
-                                    Toast.makeText(context, "یادداشت‌ها منتقل شدند.", Toast.LENGTH_SHORT).show()
+                                    withContext(Dispatchers.Main) { Toast.makeText(context, "یادداشت‌ها منتقل شدند.", Toast.LENGTH_SHORT).show() }
                                 }
                             },
                             onBatchPin = { uuids, pinned ->
@@ -1490,7 +1489,7 @@ fun SarvakMain(
                         val tabWidth = maxWidth / tabs.size
                         val indicatorX = animateDpAsState(
                             targetValue = tabWidth * selectedIdx,
-                            animationSpec = spring(dampingRatio = 0.80f, stiffness = 400f),
+                            animationSpec = spring(dampingRatio = 0.86f, stiffness = 400f),
                             label = "bottomTabPillSlide"
                         )
                         Box(
@@ -1592,6 +1591,7 @@ fun SarvakMain(
             CupertinoParallaxOverlay(
                 visible = isShowingTimeline,
                 edgeOwnsSwipe = true,
+                followsSystemBack = !isShowingNoteEditor,
                 onDismissed = { closeTimeline() },
                 onProgressChange = { timelineProgress = it }
             ) { requestClose ->

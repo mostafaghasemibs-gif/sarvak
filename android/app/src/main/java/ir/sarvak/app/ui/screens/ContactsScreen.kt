@@ -1,5 +1,6 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.components.imePaddingUnderCards
 import androidx.compose.material.icons.outlined.LockOpen
 import ir.sarvak.app.data.model.ContactEntity
 import ir.sarvak.app.ui.components.HubSectionHeader
@@ -467,7 +468,7 @@ fun ContactsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .imePadding()
+                            .imePaddingUnderCards()
                     ) {
                         val hubSwipe = rememberSwipeGroup(hubListState)
                         LazyColumn(
@@ -739,7 +740,7 @@ fun ContactsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .imePadding(),
+                            .imePaddingUnderCards(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 116.dp),
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {

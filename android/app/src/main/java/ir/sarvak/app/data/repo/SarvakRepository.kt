@@ -310,10 +310,16 @@ class SarvakRepository(private val context: Context) {
 
     suspend fun moveEntriesToFolder(uuids: Collection<String>, folderUuid: String?) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        for (u in uuids) {
-            val e = db.getEntryByUuid(u) ?: continue
-            db.upsertEntry(e.copy(folderUuid = folderUuid, updatedAt = now, needsSync = true), markNeedsSync = true)
-        }
+        // صدها یادداشت یک‌جا: همه در یک تراکنش، تا سریع باشد و نیمه‌کاره نماند
+        val sql = db.writableDatabase
+        sql.beginTransaction()
+        try {
+            for (u in uuids) {
+                val e = db.getEntryByUuid(u) ?: continue
+                db.upsertEntry(e.copy(folderUuid = folderUuid, updatedAt = now, needsSync = true), markNeedsSync = true)
+            }
+            sql.setTransactionSuccessful()
+        } finally { sql.endTransaction() }
     }
 
     suspend fun setEntriesPinned(uuids: Collection<String>, pinned: Boolean) = withContext(Dispatchers.IO) {

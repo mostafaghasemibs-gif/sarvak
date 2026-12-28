@@ -1,5 +1,11 @@
 package ir.sarvak.app.ui.screens
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.unit.LayoutDirection
+import ir.sarvak.app.ui.components.imePaddingUnderCards
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.ColumnScope
@@ -422,7 +428,7 @@ fun TimelineScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarsPadding()
-                .imePadding()
+                .imePaddingUnderCards()
                 .then(if (contextEntry != null) Modifier.blur(18.dp) else Modifier)
         ) {
             // مثل آی‌مسیج: عکس وسط، نام زیرش؛ بازگشت چپ و تماس راست
@@ -490,7 +496,12 @@ fun TimelineScreen(
             }
 
             val primary = listOf(TimelineFilter.ALL, TimelineFilter.ACTION, TimelineFilter.NOTE)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            val spot by animateFloatAsState(primary.indexOf(filter).let { if (it < 0) primary.size else it }.toFloat(), spring(dampingRatio = 0.9f, stiffness = 500f), label = "filterLine")
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).drawBehind {
+                val column = if (layoutDirection == LayoutDirection.Rtl) primary.size - spot else spot
+                val line = Size(28.dp.toPx(), 2.dp.toPx())
+                drawRoundRect(extra.note, Offset(size.width / (primary.size + 1) * (column + 0.5f) - line.width / 2, size.height - line.height), line, CornerRadius(line.height / 2))
+            }) {
                 (primary + listOf(null)).forEach { f ->
                     val active = if (f == null) filter !in primary else f == filter
                     val ink by animateColorAsState(if (active) MaterialTheme.colorScheme.onSurface else extra.mutedText, tween(160), label = "filter")
@@ -502,7 +513,7 @@ fun TimelineScreen(
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, color = ink, maxLines = 1)
                                 if (f == null) Icon(Icons.Rounded.ExpandMore, null, Modifier.size(16.dp), tint = ink)
                             }
-                            Box(Modifier.width(28.dp).height(2.dp).background(if (active) extra.note else Color.Transparent, CircleShape))
+                            Spacer(Modifier.height(2.dp))
                         }
                         if (f == null) SarvakDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                             TimelineFilter.entries.filter { it !in primary }.forEach { option ->
@@ -568,7 +579,7 @@ fun TimelineScreen(
                                 SwipeRow(
                                     key = e.uuid,
                                     group = swipeGroup,
-                                    modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = spring(dampingRatio = 0.78f, stiffness = 260f, visibilityThreshold = IntOffset.VisibilityThreshold)).padding(bottom = if (e.uuid in lastOfGroup) 5.dp else 0.dp).onGloballyPositioned { rowAt[e.uuid] = it.boundsInRoot() },
+                                    modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = spring(dampingRatio = 0.92f, stiffness = 270f, visibilityThreshold = IntOffset.VisibilityThreshold)).padding(bottom = if (e.uuid in lastOfGroup) 5.dp else 0.dp).onGloballyPositioned { rowAt[e.uuid] = it.boundsInRoot() },
                                     leading = if (e.isLocked) null else SwipeAction("پیامک", Icons.Rounded.Sms, extra.sms) { onSendEntrySms(currentEntry) },
                                     trailing = SwipeAction("حذف", Icons.Rounded.Delete, extra.red) { onDeleteEntry(currentEntry) }
                                 ) {
@@ -630,7 +641,7 @@ fun TimelineScreen(
 
         if (attachOpen) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { attachOpen = false })
         Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 10.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().imePaddingUnderCards().padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             GlassDock(if (attachOpen) DockMode.ATTACH else DockMode.EDIT, Modifier.align(Alignment.BottomStart)) { mode ->
                 if (mode == DockMode.ATTACH) AttachMenu(
@@ -654,7 +665,7 @@ fun TimelineScreen(
                     // با شروع نوشتن، گیره و میکروفون جمع می‌شوند و دکمه‌ی فرستادن جایشان می‌آید
                     AnimatedVisibility(
                         visible = compText.isEmpty() && !directSmsMode,
-                        enter = expandHorizontally(spring(dampingRatio = 0.80f, stiffness = 420f), expandFrom = Alignment.End) + scaleIn(spring(0.75f, 420f), initialScale = 0.5f) + fadeIn(tween(160)),
+                        enter = expandHorizontally(spring(dampingRatio = 0.90f, stiffness = 420f), expandFrom = Alignment.End) + scaleIn(spring(0.85f, 420f), initialScale = 0.5f) + fadeIn(tween(160)),
                         exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 480f), shrinkTowards = Alignment.End) + scaleOut(tween(150), targetScale = 0.5f) + fadeOut(tween(110))
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -663,7 +674,7 @@ fun TimelineScreen(
                         }
                     }
                     if (directSmsMode) DockButton(Icons.Rounded.Sms, "لغو پیامک", extra.sms) { directSmsMode = false }
-                    AnimatedVisibility(visible = compText.isNotBlank(), enter = scaleIn(spring(0.7f, 420f), initialScale = 0.4f) + fadeIn(tween(140)), exit = scaleOut(tween(120)) + fadeOut(tween(100))) {
+                    AnimatedVisibility(visible = compText.isNotBlank(), enter = scaleIn(spring(0.8f, 420f), initialScale = 0.6f) + fadeIn(tween(140)), exit = scaleOut(tween(120)) + fadeOut(tween(100))) {
                         Box(Modifier.padding(start = if (directSmsMode) 8.dp else 0.dp).size(42.dp).clip(CircleShape).background(if (directSmsMode) extra.sms else extra.note).iosPressScale { submitQuickNote() }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.ArrowUpward, contentDescription = if (directSmsMode) "ثبت و پیامک" else "ثبت نکته", tint = if (directSmsMode) Color.White else onAccent(), modifier = Modifier.size(22.dp))
                         }

@@ -49,11 +49,14 @@ object CallNotice {
             val call = lastCall(app)
             if (call != null && call.id != prefs.lastCallId && System.currentTimeMillis() - call.endedAt < FRESH_MS) {
                 prefs.lastCallId = call.id
-                find(app, call.number)?.let { show(app, it, call.unanswered) }
+                find(app, call.number)?.takeIf(::wants)?.let { show(app, it, call.unanswered) }
                 return@withLock
             }
         }
     }
+
+    /** فقط کسی که کاربر خودش در پوشه‌ای گذاشته؛ برای بقیه‌ی مخاطبان گوشی اعلان نمی‌آید. */
+    fun wants(contact: ContactEntity): Boolean = contact.category.isNotBlank()
 
     fun find(app: SarvakApp, number: String): ContactEntity? {
         val phone = PhoneUtils.normalizePhone(number).let { if (it.length == 12 && it.startsWith("98")) "0" + it.substring(2) else it }
