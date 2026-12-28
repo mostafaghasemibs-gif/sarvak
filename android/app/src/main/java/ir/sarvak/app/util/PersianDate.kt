@@ -134,6 +134,12 @@ object PersianDate {
         return toPersianDigits(String.format(Locale.US, "%02d:%02d", h, m))
     }
 
+    /** «دوشنبه ۷ دی ۱۴۰۵، ساعت ۱۰:۳۵» بالای هر نوشته */
+    fun formatNoteStamp(millis: Long): String {
+        val weekDay = WEEK_DAYS[Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.DAY_OF_WEEK) - 1]
+        return "$weekDay ${formatDate(millis)}، ساعت ${formatTime(millis)}"
+    }
+
     fun formatDateTime(millis: Long): String {
         return "${formatShortDate(millis)} · ${formatTime(millis)}"
     }

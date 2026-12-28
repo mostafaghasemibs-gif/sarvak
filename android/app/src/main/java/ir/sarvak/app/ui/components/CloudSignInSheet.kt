@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,7 +99,7 @@ fun CloudSignInSheet(
                 Text(
                     text = if (isLoggedIn) "همگام‌سازی ابری" else "ورود به فضای ابری",
                     fontFamily = Vazirmatn,
-                    fontSize = 18.sp,
+                    fontSize = TypeSize.subheading, lineHeight = TypeLine.subheading,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.align(Alignment.Center)
@@ -162,7 +164,7 @@ fun CloudSignInSheet(
                 Text(
                     text = if (isLoggedIn) "مدیریت و همگام‌سازی الان" else "ادامه با Supabase رایگان",
                     fontFamily = Vazirmatn,
-                    fontSize = 16.sp,
+                    fontSize = TypeSize.callout, lineHeight = TypeLine.callout,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -173,7 +175,7 @@ fun CloudSignInSheet(
                 Text(
                     text = "اتصال به هاست اشتراکی ایران (PHP)",
                     fontFamily = Vazirmatn,
-                    fontSize = 13.sp,
+                    fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                     color = Color(0xFF007AFF)
                 )
             }
@@ -181,7 +183,7 @@ fun CloudSignInSheet(
             Text(
                 text = "هر زمان مایل باشید می‌توانید بدون پاک‌شدن داده‌ها به هاست شخصی خود منتقل شوید.",
                 fontFamily = Vazirmatn,
-                fontSize = 11.5.sp,
+                fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
                 color = extra.mutedText,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
@@ -223,7 +225,7 @@ private fun CloudFeatureRow(
             Text(
                 text = title,
                 fontFamily = Vazirmatn,
-                fontSize = 15.5.sp,
+                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -231,8 +233,8 @@ private fun CloudFeatureRow(
             Text(
                 text = subtitle,
                 fontFamily = Vazirmatn,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                fontSize = TypeSize.footnote,
+                lineHeight = TypeLine.footnote,
                 color = extra.mutedText
             )
         }

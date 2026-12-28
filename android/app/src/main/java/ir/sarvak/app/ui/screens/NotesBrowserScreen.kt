@@ -1,5 +1,10 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.theme.AppSpacing
+import ir.sarvak.app.ui.theme.AppTypography
+import androidx.compose.foundation.layout.heightIn
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import ir.sarvak.app.ui.components.PushPages
 import ir.sarvak.app.ui.components.imePaddingUnderCards
 import ir.sarvak.app.ui.components.PickCard
@@ -489,13 +494,13 @@ fun NotesBrowserScreen(
                                     Text(
                                         text = "${PersianDate.toPersianDigits(filtered.size.toString())} یادداشت",
                                         fontFamily = Vazirmatn,
-                                        fontSize = 16.sp, lineHeight = 21.sp,
+                                        fontSize = TypeSize.callout, lineHeight = TypeLine.callout,
                                         color = listSecondary(),
                                         modifier = Modifier.padding(top = 2.dp)
                                     )
                                     if (isTrash && deletedNotes.isNotEmpty()) {
                                         TextButton(onClick = { confirmEmptyTrash = true }, contentPadding = PaddingValues(0.dp)) {
-                                            Text("خالی کردن سطل زباله", color = extra.red, fontSize = 13.sp)
+                                            Text("خالی کردن سطل زباله", color = extra.red, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote)
                                         }
                                     }
                                 }
@@ -719,8 +724,8 @@ fun NotesBrowserScreen(
                                 modifier = Modifier.fillMaxWidth().padding(top = 11.dp, start = 76.dp, end = 76.dp)
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(headerTitle, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-                                    Text("${PersianDate.toPersianDigits(filtered.size.toString())} یادداشت", fontSize = 14.sp, lineHeight = 19.sp, color = listSecondary())
+                                    Text(headerTitle, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("${PersianDate.toPersianDigits(filtered.size.toString())} یادداشت", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = listSecondary())
                                 }
                             }
                         Row(
@@ -745,7 +750,7 @@ fun NotesBrowserScreen(
                                         Text(
                                             if (selectedUuids.size == filtered.size) "لغو همه" else "انتخاب همه",
                                             fontFamily = Vazirmatn,
-                                            fontSize = 15.sp,
+                                            fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -892,7 +897,7 @@ fun NotesBrowserScreen(
                 Text(
                     "مرتب‌سازی بر اساس",
                     fontFamily = Vazirmatn,
-                    fontSize = 12.sp,
+                    fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
                     color = extra.mutedText,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -906,7 +911,7 @@ fun NotesBrowserScreen(
                 Text(
                     "حالت نمایش",
                     fontFamily = Vazirmatn,
-                    fontSize = 12.sp,
+                    fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
                     color = extra.mutedText,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -1137,7 +1142,7 @@ private fun FoldersHubContent(
                             Text(
                                 text = if (editingFolders) "انجام شد" else "ویرایش",
                                 fontFamily = Vazirmatn,
-                                fontSize = 15.sp,
+                                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                 fontWeight = FontWeight.Medium,
                                 color = if (editingFolders) extra.noteText else MaterialTheme.colorScheme.onSurface
                             )
@@ -1247,7 +1252,7 @@ private fun FoldersHubContent(
                                 Text(
                                     text = "همه برچسب‌ها",
                                     fontFamily = Vazirmatn,
-                                    fontSize = 15.sp,
+                                    fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
@@ -1264,7 +1269,7 @@ private fun FoldersHubContent(
                                     Text(
                                         text = "#$tag",
                                         fontFamily = Vazirmatn,
-                                        fontSize = 15.sp,
+                                        fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
@@ -1344,7 +1349,7 @@ private fun LazyGroupedNoteRow(
             HorizontalDivider(
                 thickness = 0.75.dp,
                 color = extra.hairline,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(start = if (selectMode) 62.dp else 28.dp, end = 16.dp)
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = if (selectMode) 50.dp else AppSpacing.listRowHorizontal, end = AppSpacing.listRowHorizontal)
             )
         }
     }
@@ -1401,7 +1406,8 @@ private fun AppleNoteListRow(
                 onLongClick = onLongClick,
                 onClick = onClick
             )
-            .padding(start = 28.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            .heightIn(min = AppSpacing.listRowMin)
+            .padding(horizontal = AppSpacing.listRowHorizontal, vertical = AppSpacing.listRowVertical),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
     ) {
@@ -1413,14 +1419,12 @@ private fun AppleNoteListRow(
             SelectMark(selected, Modifier.padding(end = 12.dp))
         }
 
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (e.hidden) Icon(NotesGlyphs.Lock, contentDescription = null, tint = extra.note, modifier = Modifier.size(14.dp))
                 Text(
                     text = title,
-                    fontFamily = Vazirmatn,
-                    fontSize = 17.sp, lineHeight = 23.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTypography.noteListTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1429,15 +1433,14 @@ private fun AppleNoteListRow(
             Text(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(color = secondary)) {
-                        append(dateOrTime)
+                        withStyle(SpanStyle(fontSize = TypeSize.listDate)) { append(dateOrTime) }
                         if (singleLinePreview.isNotEmpty()) {
                             append("  ")
                             append(singleLinePreview)
                         }
                     }
                 },
-                fontFamily = Vazirmatn,
-                fontSize = 15.5.sp, lineHeight = 21.sp,
+                style = AppTypography.noteListPreview,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = if (e.hidden) Modifier.blur(4.dp) else Modifier
@@ -1447,7 +1450,7 @@ private fun AppleNoteListRow(
                 Text(
                     text = note.folderName.ifBlank { "یادداشت‌ها" },
                     fontFamily = Vazirmatn,
-                    fontSize = 15.sp, lineHeight = 20.sp,
+                    fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                     color = secondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1458,7 +1461,7 @@ private fun AppleNoteListRow(
                 }
                 if (e.type == EntryType.DEAL && e.amount != null) {
                     Spacer(Modifier.width(4.dp))
-                    Text(PersianDate.formatMoney(e.amount), fontSize = 11.sp, color = extra.deal)
+                    Text(PersianDate.formatMoney(e.amount), fontSize = TypeSize.caption2, lineHeight = TypeLine.caption2, color = extra.deal)
                 }
             }
         }
@@ -1519,13 +1522,13 @@ private fun CompactNoteItemRow(
         Text(
             text = title,
             fontFamily = Vazirmatn,
-            fontSize = 17.sp, lineHeight = 24.sp,
+            fontSize = TypeSize.body, lineHeight = TypeLine.body,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Text(PersianDate.formatShortDate(e.updatedAt), fontSize = 13.sp, color = extra.mutedText)
+        Text(PersianDate.formatShortDate(e.updatedAt), fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText)
         if (isTrash) {
             Icon(Icons.Rounded.Restore, contentDescription = "بازیابی", tint = extra.feedback, modifier = Modifier.size(18.dp).clickable(onClick = onRestore))
             Icon(Icons.Rounded.DeleteForever, contentDescription = "حذف", tint = extra.red, modifier = Modifier.size(18.dp).clickable(onClick = onDeleteForever))
@@ -1587,12 +1590,12 @@ private fun GalleryNoteTile(
                             modifier = Modifier.size(16.dp)
                         )
                     }
-                    Text(title, fontFamily = Vazirmatn, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(
                     preview.replace("\n", " "),
                     fontFamily = Vazirmatn,
-                    fontSize = 12.sp,
+                    fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
                     color = extra.mutedText,
                     maxLines = if (bitmap != null || ink.isNotEmpty()) 2 else 4,
                     overflow = TextOverflow.Ellipsis,
@@ -1600,7 +1603,7 @@ private fun GalleryNoteTile(
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(PersianDate.formatShortDate(e.updatedAt), fontSize = 12.sp, color = extra.mutedText)
+                Text(PersianDate.formatShortDate(e.updatedAt), fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
                 if (isTrash) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.Restore, contentDescription = null, tint = extra.feedback, modifier = Modifier.size(16.dp).clickable(onClick = onRestore))
@@ -1648,7 +1651,7 @@ private fun BrowserPopoverRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(label, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        Text(label, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
 
@@ -1663,7 +1666,7 @@ private fun BrowserPopoverTextRow(label: String, bold: Boolean, onClick: () -> U
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
             if (bold) Icon(Icons.Rounded.Check, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp))
         }
-        Text(text = label, fontSize = 16.sp, color = ink, maxLines = 1)
+        Text(text = label, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = ink, maxLines = 1)
     }
 }
 
@@ -1684,7 +1687,7 @@ private fun BatchDockButton(
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Icon(icon, contentDescription = label, tint = tint.copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(18.dp))
-        Text(label, fontFamily = Vazirmatn, fontSize = 13.sp, color = tint.copy(alpha = if (enabled) 1f else 0.35f))
+        Text(label, fontFamily = Vazirmatn, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = tint.copy(alpha = if (enabled) 1f else 0.35f))
     }
 }
 
@@ -1704,4 +1707,4 @@ private fun bucketLabelForDate(millis: Long): String {
 /** رنگ خاکستری متن فرعی فهرست، مثل iOS. */
 @Composable
 private fun listSecondary(): Color =
-    if (LocalSarvakColors.current.groupedBg == Color(0xFF000000)) Color(0xFF98989F) else Color(0xFF7C7C80)
+    if (LocalSarvakColors.current.groupedBg == Color(0xFF000000)) Color(0xFFAEAEB2) else Color(0xFF636366)

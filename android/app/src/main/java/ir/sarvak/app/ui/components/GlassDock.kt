@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
@@ -94,6 +96,6 @@ private fun AttachMenuRow(icon: ImageVector, label: String, onClick: () -> Unit)
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
-        Text(label, fontSize = 17.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, color = MaterialTheme.colorScheme.onSurface)
     }
 }

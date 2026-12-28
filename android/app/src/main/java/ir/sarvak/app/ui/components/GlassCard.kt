@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -236,7 +238,7 @@ fun CardHeader(icon: ImageVector, label: String, desc: String = label, onClick: 
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Icon(icon, contentDescription = null, tint = extra.note, modifier = Modifier.size(19.dp))
-        Text(label, fontSize = 15.sp, lineHeight = 22.sp, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -250,7 +252,7 @@ fun CardField(
     val controller = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (autofocus) { withFrameNanos { }; runCatching { focus.requestFocus() }; controller?.show() } }
-    val size = if (big) 20.sp else 17.sp
+    val size = if (big) TypeSize.heading2 else TypeSize.body
     Box(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         if (value.isEmpty()) Text(hint, fontSize = size, lineHeight = size * 1.5f, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
         BasicTextField(
@@ -258,7 +260,7 @@ fun CardField(
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = size, lineHeight = size * 1.5f, color = MaterialTheme.colorScheme.onSurface),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default),
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-            cursorBrush = SolidColor(extra.note), modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = desc }
+            cursorBrush = SolidColor(extra.cursor), modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = desc }
         )
     }
 }
@@ -273,7 +275,7 @@ fun CardSegments(labels: List<String>, chosen: Int, onPick: (Int) -> Unit) {
             Box(
                 Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(999.dp)).background(if (on) extra.noteSoft else Color.Transparent).semantics { selected = on }.clickable { if (!on) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPick(i) } },
                 contentAlignment = Alignment.Center
-            ) { Text(label, fontSize = 15.sp, maxLines = 1, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) extra.noteText else MaterialTheme.colorScheme.onSurface) }
+            ) { Text(label, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) extra.noteText else MaterialTheme.colorScheme.onSurface) }
         }
     }
 }
@@ -283,8 +285,8 @@ fun CardSegments(labels: List<String>, chosen: Int, onPick: (Int) -> Unit) {
 fun CardLink(label: String, value: String? = null, color: Color = MaterialTheme.colorScheme.onSurface, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) Icon(icon, contentDescription = null, tint = LocalSarvakColors.current.note, modifier = Modifier.padding(end = 14.dp).size(22.dp))
-        Text(label, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = color, modifier = Modifier.weight(1f))
-        if (value != null) Text(value, fontSize = 15.sp, maxLines = 1, color = LocalSarvakColors.current.mutedText)
+        Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 1, overflow = TextOverflow.Ellipsis, color = color, modifier = Modifier.weight(1f))
+        if (value != null) Text(value, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, color = LocalSarvakColors.current.mutedText)
     }
 }
 
@@ -324,7 +326,7 @@ fun TimeStep(at: Long, onChange: (Long) -> Unit) {
     fun turn(field: Int, value: Int) = onChange(Calendar.getInstance().apply { timeInMillis = current; set(field, value); set(Calendar.SECOND, 0) }.timeInMillis)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         TimeWheel("ساعت", 24, 1, time.get(Calendar.HOUR_OF_DAY)) { turn(Calendar.HOUR_OF_DAY, it) }
-        Text(":", fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+        Text(":", fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1, fontWeight = FontWeight.SemiBold)
         TimeWheel("دقیقه", 12, 5, time.get(Calendar.MINUTE)) { turn(Calendar.MINUTE, it) }
     }
 }
@@ -341,7 +343,7 @@ fun CardTools(enabled: Boolean, onDone: () -> Unit, label: String? = null, tools
             (if (label == null) Modifier.size(46.dp) else Modifier.height(46.dp)).clip(RoundedCornerShape(999.dp)).background(if (enabled) extra.note else extra.mutedText.copy(alpha = 0.18f))
                 .clickable(enabled = enabled) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(); onDone() }.then(if (label == null) Modifier.semantics { contentDescription = "ثبت" } else Modifier.padding(horizontal = 20.dp)),
             contentAlignment = Alignment.Center
-        ) { if (label != null) Text(label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = onAccent()) else Icon(Icons.Rounded.Check, contentDescription = null, tint = if (enabled) onAccent() else extra.mutedText, modifier = Modifier.size(25.dp)) }
+        ) { if (label != null) Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, maxLines = 1, color = onAccent()) else Icon(Icons.Rounded.Check, contentDescription = null, tint = if (enabled) onAccent() else extra.mutedText, modifier = Modifier.size(25.dp)) }
     }
 }
 
@@ -356,7 +358,7 @@ fun RowScope.CardTool(icon: ImageVector, label: String, value: String? = null, o
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
     ) {
         Icon(icon, contentDescription = null, tint = if (!on) extra.mutedText else extra.noteText, modifier = Modifier.size(21.dp))
-        if (value != null) Text(value, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.noteText)
+        if (value != null) Text(value, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.noteText)
     }
 }
 
@@ -373,12 +375,12 @@ fun CardPills(labels: List<String>, chosen: Int, onPick: (Int) -> Unit) {
                 Modifier.height(44.dp).clip(RoundedCornerShape(999.dp)).background(if (on) extra.noteSoft else extra.mutedText.copy(alpha = 0.10f))
                     .semantics { selected = on }.clickable { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPick(i) }.padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center
-            ) { Text(label, fontSize = 15.sp, maxLines = 1, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) extra.noteText else MaterialTheme.colorScheme.onSurface) }
+            ) { Text(label, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) extra.noteText else MaterialTheme.colorScheme.onSurface) }
         }
     }
 }
 
 @Composable
 fun CardQuestion(text: String) {
-    Text(text, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, color = LocalSarvakColors.current.mutedText, modifier = Modifier.padding(horizontal = 4.dp))
+    Text(text, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.Medium, color = LocalSarvakColors.current.mutedText, modifier = Modifier.padding(horizontal = 4.dp))
 }

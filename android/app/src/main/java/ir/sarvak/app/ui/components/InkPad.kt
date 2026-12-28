@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -413,7 +415,7 @@ fun InkPad(page: InkPage, canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit
             }
 
             if (tool == InkTool.SELECT && picks.isEmpty() && lasso.isEmpty()) Text(
-                "روی شکل بزنید یا دورش خط بکشید", fontSize = 14.sp, lineHeight = 22.sp, color = extra.mutedText,
+                "روی شکل بزنید یا دورش خط بکشید", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText,
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 76.dp)
             )
 
@@ -489,9 +491,9 @@ fun LockedCover(name: String, onUnlock: () -> Unit, onBack: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Icon(NotesGlyphs.Lock, contentDescription = null, tint = extra.note, modifier = Modifier.size(40.dp))
-            Text("گفتگو با $name قفل است", fontSize = 18.sp, lineHeight = 28.sp, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+            Text("گفتگو با $name قفل است", fontSize = TypeSize.subheading, lineHeight = TypeLine.subheading, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
             Box(Modifier.clip(CircleShape).background(extra.note).iosPressScale(onClick = onUnlock).padding(horizontal = 26.dp, vertical = 11.dp)) {
-                Text("باز کردن", fontSize = 16.sp, color = onAccent())
+                Text("باز کردن", fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = onAccent())
             }
         }
     }

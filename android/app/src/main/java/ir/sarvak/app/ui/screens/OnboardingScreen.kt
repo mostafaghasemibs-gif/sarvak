@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -101,15 +103,15 @@ fun OnboardingScreen(
             ).forEach { (name, why) ->
                 Column(Modifier.fillMaxWidth()) {
                     Text(name, style = MaterialTheme.typography.titleMedium)
-                    Text(why, fontSize = 15.sp, color = extra.mutedText)
+                    Text(why, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText)
                 }
             }
-            Text("هر کدام را نخواهید، بعداً هنگام استفاده دوباره پرسیده می‌شود.", fontSize = 13.sp, color = extra.mutedText, textAlign = TextAlign.Center)
-            Button(onClick = onAllowAccess, colors = primary, shape = RoundedCornerShape(16.dp), modifier = wide) { Text("ادامه", fontSize = 17.sp) }
+            Text("هر کدام را نخواهید، بعداً هنگام استفاده دوباره پرسیده می‌شود.", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText, textAlign = TextAlign.Center)
+            Button(onClick = onAllowAccess, colors = primary, shape = RoundedCornerShape(16.dp), modifier = wide) { Text("ادامه", fontSize = TypeSize.body, lineHeight = TypeLine.body) }
         } else {
             Text(
                 if (codeSent) "کدی که پیامک شد را وارد کنید." else "برای ورود، شماره‌ی موبایل خود را بنویسید.",
-                fontSize = 15.sp, color = extra.mutedText, textAlign = TextAlign.Center
+                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -126,7 +128,7 @@ fun OnboardingScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
                 )
             }
-            error?.let { Text(it, color = extra.red, fontSize = 14.sp, textAlign = TextAlign.Center) }
+            error?.let { Text(it, color = extra.red, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, textAlign = TextAlign.Center) }
             Button(
                 onClick = {
                     if (!codeSent) send() else {
@@ -139,7 +141,7 @@ fun OnboardingScreen(
                 },
                 enabled = !busy && phone.trim().length >= 10 && (!codeSent || code.trim().length >= 5),
                 colors = primary, shape = RoundedCornerShape(16.dp), modifier = wide
-            ) { Text(if (busy) "لطفاً صبر کنید…" else if (codeSent) "ورود" else "دریافت کد", fontSize = 17.sp) }
+            ) { Text(if (busy) "لطفاً صبر کنید…" else if (codeSent) "ورود" else "دریافت کد", fontSize = TypeSize.body, lineHeight = TypeLine.body) }
             if (codeSent) {
                 TextButton(onClick = { send() }, enabled = !busy && resendIn == 0) {
                     Text(if (resendIn > 0) "ارسال دوباره تا ${PersianDate.toPersianDigits(resendIn.toString())} ثانیه" else "ارسال دوباره‌ی کد")

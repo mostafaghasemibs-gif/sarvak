@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import android.util.Patterns
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -234,9 +236,9 @@ fun ChatRow(
         val edge = Modifier.padding(start = if (sent || card) 6.dp else 48.dp, end = 12.dp)
         if (kind != null) Row(edge.then(fade).padding(top = 8.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Icon(kind.first, contentDescription = null, tint = kindColor(entry), modifier = Modifier.size(17.dp))
-            Text(kind.second, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+            Text(kind.second, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
             val more = detailsOf(entry, contact.name)
-            if (more.isNotEmpty()) Text(more, fontSize = 13.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
+            if (more.isNotEmpty()) Text(more, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (sent) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
             if (sent) TimeBeside(entry.createdAt, fade)
@@ -250,14 +252,14 @@ fun ChatRow(
             }
             if (!sent) TimeBeside(entry.createdAt, fade)
         }
-        if (receipt != null) Text(receipt, fontSize = 12.sp, lineHeight = 18.sp, color = extra.mutedText, modifier = Modifier.padding(end = 10.dp, top = 2.dp))
+        if (receipt != null) Text(receipt, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText, modifier = Modifier.padding(end = 10.dp, top = 2.dp))
     }
 }
 
 @Composable
 private fun TimeBeside(at: Long, modifier: Modifier) {
     Text(
-        PersianDate.formatTime(at), fontSize = 11.5.sp, lineHeight = 16.sp, maxLines = 1, softWrap = false, color = LocalSarvakColors.current.mutedText,
+        PersianDate.formatTime(at), fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, maxLines = 1, softWrap = false, color = LocalSarvakColors.current.mutedText,
         modifier = modifier.padding(horizontal = 6.dp).padding(bottom = 6.dp)
     )
 }
@@ -286,7 +288,7 @@ private fun Bubble(
     if (entry.isLocked) {
         Row(fill.then(touch).then(inner).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Rounded.Lock, contentDescription = null, tint = ink.accent, modifier = Modifier.size(17.dp))
-            Text("نکته‌ی قفل‌شده", fontSize = 16.sp, lineHeight = 25.sp, color = ink.text)
+            Text("نکته‌ی قفل‌شده", fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = ink.text)
         }
         return
     }
@@ -319,10 +321,10 @@ private fun Bubble(
                 Column(Modifier.weight(1f, fill = false)) {
                     val lines = remember(entry.content) { entry.content.lines().map { it.trim() }.filter { it.isNotEmpty() && it !in JUNK } }
                     val title = if (entry.type == EntryType.NOTE) entry.title.trim() else ""
-                    if (title.isNotEmpty()) Text(title, fontSize = 17.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, textAlign = sideOf(title), color = ink.text)
+                    if (title.isNotEmpty()) Text(title, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.Bold, textAlign = sideOf(title), color = ink.text)
                     val body = lines.joinToString("\n")
                     if (body.isNotEmpty()) Text(
-                        remember(body, ink.link) { linked(body, ink.link) }, textAlign = sideOf(body), fontSize = 17.sp, lineHeight = 27.sp, maxLines = 14, overflow = TextOverflow.Ellipsis,
+                        remember(body, ink.link) { linked(body, ink.link) }, textAlign = sideOf(body), fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 14, overflow = TextOverflow.Ellipsis,
                         textDecoration = if (faded) TextDecoration.LineThrough else null, color = if (faded) ink.soft else ink.text
                     )
                 }
@@ -332,7 +334,7 @@ private fun Bubble(
         if (drawing.isNotEmpty()) InkThumb(drawing, Modifier.padding(vertical = 6.dp).width(230.dp).height(130.dp))
         if (isAction) Subtasks(entry, ink, onToggleSubtask)
         if (entry.type == EntryType.FEEDBACK) Text(
-            if (entry.isDone) "انجام شد" else "در حال انجام", fontSize = 13.sp, lineHeight = 21.sp, color = ink.link,
+            if (entry.isDone) "انجام شد" else "در حال انجام", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = ink.link,
             modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggleDone)
         )
         DueLine(entry, ink)
@@ -342,7 +344,7 @@ private fun Bubble(
 @Composable
 private fun BubbleText(text: String, ink: BubbleInk) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Text(remember(text, ink.link) { linked(text, ink.link) }, textAlign = sideOf(text), fontSize = 17.sp, lineHeight = 27.sp, maxLines = 14, overflow = TextOverflow.Ellipsis, color = ink.text, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+        Text(remember(text, ink.link) { linked(text, ink.link) }, textAlign = sideOf(text), fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 14, overflow = TextOverflow.Ellipsis, color = ink.text, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
     }
 }
 
@@ -353,7 +355,7 @@ private fun DueLine(entry: EntryEntity, ink: BubbleInk) {
     val color = if (late) ink.bad else ink.soft
     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Icon(if (entry.reminderAt != null && !entry.isDone) Icons.Rounded.NotificationsActive else Icons.Rounded.Schedule, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
-        Text("${if (late) "گذشته از موعد · " else ""}${PersianDate.formatShortDate(at)} · ${PersianDate.formatTime(at)}", fontSize = 13.sp, lineHeight = 21.sp, color = color)
+        Text("${if (late) "گذشته از موعد · " else ""}${PersianDate.formatShortDate(at)} · ${PersianDate.formatTime(at)}", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = color)
     }
 }
 
@@ -368,7 +370,7 @@ private fun Subtasks(entry: EntryEntity, ink: BubbleInk, onToggle: (String) -> U
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(if (st.done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, contentDescription = null, tint = if (st.done) ink.accent else ink.soft, modifier = Modifier.size(19.dp))
-                Text(st.text, fontSize = 15.sp, lineHeight = 23.sp, textDecoration = if (st.done) TextDecoration.LineThrough else null, color = if (st.done) ink.soft else ink.text)
+                Text(st.text, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, textDecoration = if (st.done) TextDecoration.LineThrough else null, color = if (st.done) ink.soft else ink.text)
             }
         }
     }
@@ -387,7 +389,7 @@ private fun KindCard(entry: EntryEntity, contact: ContactEntity, sent: Boolean, 
                 entry.type == EntryType.DEAL -> {
                     val money = entry.amount?.let { PersianDate.formatMoney(it) }
                     if (money != null) Text(
-                        money, fontSize = 22.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = ink.text, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+                        money, fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1, fontWeight = FontWeight.Bold, color = ink.text, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
                         modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp)
                     )
                     val first = lines.firstOrNull().orEmpty().let { l -> if (money != null) l.removeSuffix("— $money").trim() else l }
@@ -397,13 +399,13 @@ private fun KindCard(entry: EntryEntity, contact: ContactEntity, sent: Boolean, 
                         first.startsWith("دریافت") || first.startsWith("خرید") -> "بدهی شما"
                         else -> null
                     }
-                    if (way != null && !first.contains("طلب") && !first.contains("بدهی")) Text(way, fontSize = 13.sp, lineHeight = 21.sp, color = ink.soft, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
+                    if (way != null && !first.contains("طلب") && !first.contains("بدهی")) Text(way, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = ink.soft, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
                 }
                 else -> {
                     val at = entry.dueAt ?: entry.createdAt
                     CalendarTile(at, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 12.dp))
                     CardWords(Meeting.topic(entry).ifBlank { "جلسه با ${contact.name}" }, if (entry.dueAt != null) Meeting.whenLabel(at) else "", ink)
-                    if (entry.isDone) Text(if (Outcomes.isUnfinished(entry)) "برگزار نشد" else "برگزار شد", fontSize = 13.sp, lineHeight = 21.sp, color = ink.soft, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
+                    if (entry.isDone) Text(if (Outcomes.isUnfinished(entry)) "برگزار نشد" else "برگزار شد", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = ink.soft, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -417,8 +419,8 @@ private fun KindCard(entry: EntryEntity, contact: ContactEntity, sent: Boolean, 
 private fun CardWords(title: String, more: String, ink: BubbleInk) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Column(Modifier.fillMaxWidth()) {
-            if (title.isNotEmpty()) Text(title, modifier = Modifier.fillMaxWidth(), textAlign = sideOf(title), fontSize = 17.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, color = ink.text)
-            if (more.isNotEmpty()) Text(more, modifier = Modifier.fillMaxWidth(), textAlign = sideOf(more), fontSize = 14.sp, lineHeight = 23.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, color = ink.soft)
+            if (title.isNotEmpty()) Text(title, modifier = Modifier.fillMaxWidth(), textAlign = sideOf(title), fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, color = ink.text)
+            if (more.isNotEmpty()) Text(more, modifier = Modifier.fillMaxWidth(), textAlign = sideOf(more), fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 4, overflow = TextOverflow.Ellipsis, color = ink.soft)
         }
     }
 }
@@ -429,9 +431,9 @@ private fun CalendarTile(at: Long, modifier: Modifier) {
     val parts = remember(at) { PersianDate.formatDate(at).split(' ') }
     Column(modifier.size(66.dp).clip(RoundedCornerShape(15.dp)).background(Color.White), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(22.dp).background(Color(0xFFFF3B30)), contentAlignment = Alignment.Center) {
-            Text(parts.getOrNull(1).orEmpty(), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = Color.White)
+            Text(parts.getOrNull(1).orEmpty(), fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, fontWeight = FontWeight.Bold, maxLines = 1, color = Color.White)
         }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(parts.firstOrNull().orEmpty(), fontSize = 25.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1C1C1E)) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(parts.firstOrNull().orEmpty(), fontSize = TypeSize.noteTitle, lineHeight = TypeLine.noteTitle, fontWeight = FontWeight.Bold, color = Color(0xFF1C1C1E)) }
     }
 }
 
@@ -444,15 +446,15 @@ private fun Goal(entry: EntryEntity, ink: BubbleInk) {
         Box(Modifier.size(70.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(progress = { 1f }, color = color.copy(alpha = 0.20f), strokeWidth = 7.dp, trackColor = Color.Transparent, modifier = Modifier.fillMaxSize())
             CircularProgressIndicator(progress = { progress }, color = color, strokeWidth = 7.dp, trackColor = Color.Transparent, strokeCap = StrokeCap.Round, modifier = Modifier.fillMaxSize())
-            Text("${PersianDate.toPersianDigits(data.overallProgress.toString())}٪", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = ink.text)
+            Text("${PersianDate.toPersianDigits(data.overallProgress.toString())}٪", fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.Bold, color = ink.text)
         }
     }
     CardWords(entry.content.trim(), "", ink)
     data.keyResults.forEach { kr ->
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(kr.title, textAlign = sideOf(kr.title), fontSize = 14.sp, lineHeight = 23.sp, color = ink.soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text("${PersianDate.toPersianDigits(kr.progress.toString())}٪", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink.text)
+                Text(kr.title, textAlign = sideOf(kr.title), fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = ink.soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text("${PersianDate.toPersianDigits(kr.progress.toString())}٪", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.Medium, color = ink.text)
             }
         }
     }

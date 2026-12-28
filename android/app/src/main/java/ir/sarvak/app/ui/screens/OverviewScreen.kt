@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import ir.sarvak.app.ui.components.PickCard
 import ir.sarvak.app.ui.components.PushPages
 import ir.sarvak.app.ui.components.OutcomeCard
@@ -334,7 +336,7 @@ private fun FollowList(
                     if (filter == null) "هنوز موردی انجام نشده است."
                     else if (filter == FollowFilter.MEETING) "برای گذاشتن جلسه، + زیر همان روز را بزنید."
                     else "چیزی برای پیگیری نیست.",
-                    color = extra.mutedText, fontSize = 16.sp, textAlign = TextAlign.Center,
+                    color = extra.mutedText, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = if (filter == FollowFilter.MEETING) 24.dp else 72.dp, start = 16.dp, end = 16.dp)
                 )
             }
@@ -351,8 +353,8 @@ private fun FollowList(
             modifier = Modifier.fillMaxWidth().padding(top = 11.dp, start = 76.dp, end = 76.dp)
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(title, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
-                Text(subtitle, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
+                Text(title, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+                Text(subtitle, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -414,15 +416,15 @@ private fun FollowRow(
                 val byName = e.type == EntryType.DEAL && !e.hidden && item.contactName.isNotBlank()
                 val about = if (byName) e.content.substringAfter('\n', "").replace('\n', ' ').trim() else ""
                 Text(
-                    if (byName) item.contactName else followTitle(e), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    if (byName) item.contactName else followTitle(e), fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (e.isDone) extra.mutedText else MaterialTheme.colorScheme.onSurface
                 )
                 val due = FollowUps.dueOf(e)
                 val sofar = Outcomes.label(e)
-                if (sofar.isNotEmpty() && !e.hidden) Text(sofar, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 1, color = extra.noteText)
+                if (sofar.isNotEmpty() && !e.hidden) Text(sofar, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, color = extra.noteText)
                 if (due != null) Text(
                     if (Meeting.isMeeting(e)) Meeting.whenLabel(due) else "${PersianDate.formatShortDate(due)} · ${PersianDate.formatTime(due)}",
-                    fontSize = 15.5.sp, lineHeight = 21.sp, maxLines = 1,
+                    fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1,
                     color = if (!e.isDone && due < now) extra.red else extra.mutedText
                 )
                 val amount = if (e.type == EntryType.DEAL && !e.hidden) {
@@ -433,7 +435,7 @@ private fun FollowRow(
                     if (!byName) Icon(NotesGlyphs.People, contentDescription = null, tint = extra.mutedText, modifier = Modifier.size(17.dp))
                     Text(
                         listOfNotNull(item.contactName.takeIf { it.isNotBlank() && !byName }, amount, about.ifEmpty { null }).joinToString(" · "),
-                        fontSize = 15.sp, lineHeight = 20.sp, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
             }

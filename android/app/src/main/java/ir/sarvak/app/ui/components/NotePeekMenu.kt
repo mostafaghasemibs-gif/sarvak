@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
@@ -229,7 +231,7 @@ private fun NotePeekContent(e: EntryEntity) {
                         b.rows.take(4).forEach { cells ->
                             Row(Modifier.fillMaxWidth()) {
                                 cells.forEach { cell ->
-                                    Text(cell, fontSize = 15.sp, maxLines = 1, color = extra.bodyText, modifier = Modifier.weight(1f).border(0.4.dp, extra.hairline).heightIn(min = 34.dp).padding(6.dp))
+                                    Text(cell, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, color = extra.bodyText, modifier = Modifier.weight(1f).border(0.4.dp, extra.hairline).heightIn(min = 34.dp).padding(6.dp))
                                 }
                             }
                         }
@@ -272,7 +274,7 @@ private fun PeekQuick(label: String, icon: ImageVector, tint: Color, modifier: M
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
-        Text(label, fontSize = 13.sp, color = tint, maxLines = 1)
+        Text(label, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = tint, maxLines = 1)
     }
 }
 
@@ -284,6 +286,6 @@ private fun PeekRow(label: String, icon: ImageVector, onClick: () -> Unit) {
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(16.dp))
-        Text(label, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }

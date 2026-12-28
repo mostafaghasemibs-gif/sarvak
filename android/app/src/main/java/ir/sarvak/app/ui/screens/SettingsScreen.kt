@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.automirrored.rounded.Send
 import ir.sarvak.app.ui.components.PickCard
@@ -229,7 +231,7 @@ fun SettingsScreen(
                     Text(
                         text = if (isLoggedIn && user.name.isNotBlank()) user.name else "حساب ابری Kin",
                         fontFamily = Vazirmatn,
-                        fontSize = 17.sp,
+                        fontSize = TypeSize.body, lineHeight = TypeLine.body,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -238,7 +240,7 @@ fun SettingsScreen(
                     Text(
                         text = if (isLoggedIn) user.email.ifBlank { "متصل به فضای ابری" } else "آفلاین روی گوشی · اتصال به کلود",
                         fontFamily = Vazirmatn,
-                        fontSize = 13.sp,
+                        fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                         color = extra.mutedText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -337,15 +339,15 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HorizontalDivider(thickness = 0.5.dp, color = extra.hairline)
                     if (statusMessage != null) {
-                        Text(statusMessage, fontFamily = Vazirmatn, fontSize = 12.5.sp, color = extra.mutedText)
+                        Text(statusMessage, fontFamily = Vazirmatn, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText)
                     }
 
                     if (isLoggedIn) {
                         if (lastSyncTime > 0) {
-                            Text("آخرین همگام‌سازی: ${PersianDate.formatDateTime(lastSyncTime)}", fontFamily = Vazirmatn, fontSize = 12.sp, color = extra.mutedText)
+                            Text("آخرین همگام‌سازی: ${PersianDate.formatDateTime(lastSyncTime)}", fontFamily = Vazirmatn, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("همگام‌سازی خودکار", fontFamily = Vazirmatn, fontSize = 14.sp)
+                            Text("همگام‌سازی خودکار", fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary)
                             Switch(checked = autoSync, onCheckedChange = onAutoSyncChange, colors = SwitchDefaults.colors(checkedTrackColor = extra.note))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -379,7 +381,7 @@ fun SettingsScreen(
                     }
                     if (!isLoggedIn) {
                         TextButton(onClick = { showOtherLogin = !showOtherLogin }) {
-                            Text(if (showOtherLogin) "بستن روش‌های دیگر" else "روش‌های دیگر (ایمیل، سرور دلخواه، Supabase)", color = extra.mutedText, fontSize = 12.5.sp)
+                            Text(if (showOtherLogin) "بستن روش‌های دیگر" else "روش‌های دیگر (ایمیل، سرور دلخواه، Supabase)", color = extra.mutedText, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote)
                         }
                     }
                     if (!isLoggedIn && showOtherLogin) {
@@ -394,7 +396,7 @@ fun SettingsScreen(
                                 Text(
                                     text = provider.label,
                                     fontFamily = Vazirmatn,
-                                    fontSize = 12.5.sp,
+                                    fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (sel) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -408,12 +410,12 @@ fun SettingsScreen(
                             OutlinedButton(onClick = onCopySupabaseSql, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
                                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("کپی SQL", fontSize = 12.sp)
+                                Text("کپی SQL", fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1)
                             }
                             OutlinedButton(onClick = onShareSupabaseSql, shape = RoundedCornerShape(10.dp)) {
                                 Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("ارسال", fontSize = 12.sp)
+                                Text("ارسال", fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1)
                             }
                         }
                         OutlinedTextField(value = supaUrlInput, onValueChange = { supaUrlInput = it }, label = { Text("Supabase Project URL") }, singleLine = true, shape = RoundedCornerShape(12.dp), textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr), modifier = Modifier.fillMaxWidth())
@@ -517,7 +519,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Spacer(Modifier.width(44.dp))
-                    Text("حذف رمز قفل", fontFamily = Vazirmatn, fontSize = 15.5.sp, color = extra.red)
+                    Text("حذف رمز قفل", fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.red)
                 }
             }
             IosSettingsDivider()
@@ -741,7 +743,7 @@ private fun IosSettingsRow(
         Text(
             text = label,
             fontFamily = Vazirmatn,
-            fontSize = 15.5.sp,
+            fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
             fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
@@ -752,7 +754,7 @@ private fun IosSettingsRow(
             Text(
                 text = value,
                 fontFamily = Vazirmatn,
-                fontSize = 14.5.sp,
+                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                 color = extra.mutedText,
                 maxLines = 1
             )
@@ -790,7 +792,7 @@ private fun IosSettingsSwitchRow(
         Text(
             text = label,
             fontFamily = Vazirmatn,
-            fontSize = 15.5.sp,
+            fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
@@ -810,8 +812,8 @@ private fun IosSettingsFootnote(text: String) {
     Text(
         text = text,
         fontFamily = Vazirmatn,
-        fontSize = 12.5.sp,
-        lineHeight = 18.sp,
+        fontSize = TypeSize.footnote,
+        lineHeight = TypeLine.footnote,
         color = extra.mutedText,
         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
     )

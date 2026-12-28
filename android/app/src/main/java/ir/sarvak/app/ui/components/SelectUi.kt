@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -65,6 +67,6 @@ fun RowScope.SelectAction(icon: ImageVector, label: String, enabled: Boolean, ti
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
     ) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-        Text(label, fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, color = color, maxLines = 1)
+        Text(label, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, fontWeight = FontWeight.Medium, color = color, maxLines = 1)
     }
 }

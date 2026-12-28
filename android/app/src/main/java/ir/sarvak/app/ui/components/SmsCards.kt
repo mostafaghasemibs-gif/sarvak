@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import android.app.Activity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -78,7 +80,7 @@ private fun SmsDraftCard(draft: SmsUi.Draft, prefs: Preferences, onDismiss: () -
             CardTools(enabled = text.isNotBlank(), onDone = { keyboard?.hide(); onSend(text.trim()) }, label = "رفتن به پیامک") {
                 CardTool(Icons.Outlined.EditNote, "متن همیشگی") { keyboard?.hide(); always = SmsText.template(prefs, kind, friendly) }
                 val parts = SmsText.parts(text.trim())
-                if (parts > 1) Text("${PersianDate.toPersianDigits(parts.toString())} پیامک", fontSize = 13.sp, maxLines = 1, color = LocalSarvakColors.current.mutedText)
+                if (parts > 1) Text("${PersianDate.toPersianDigits(parts.toString())} پیامک", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 1, color = LocalSarvakColors.current.mutedText)
             }
         }
     }
@@ -109,7 +111,7 @@ private fun TemplateEditor(kind: SmsKind, friendly: Boolean, text: String, onCha
     CardField(text, "متن همیشگی", "متن همیشگی پیامک", maxLines = 12, onChange = onChange)
     Text(
         "این‌ها خودشان پر می‌شوند: ${kind.tokens.joinToString(" ") { "{$it}" }}\nاگر یکی خالی باشد، خطش فرستاده نمی‌شود.",
-        fontSize = 13.sp, lineHeight = 21.sp, color = LocalSarvakColors.current.mutedText, modifier = Modifier.padding(horizontal = 4.dp)
+        fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = LocalSarvakColors.current.mutedText, modifier = Modifier.padding(horizontal = 4.dp)
     )
     CardTools(enabled = true, onDone = onDone) {
         if (text.trim() != kind.original(friendly)) CardTool(Icons.Rounded.RestartAlt, "برگشت به متن اول") { onChange(kind.original(friendly)) }

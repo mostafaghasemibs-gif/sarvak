@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -218,7 +220,7 @@ fun AppleSmartFolderCard(
                 Text(
                     text = PersianDate.toPersianDigits(count.toString()),
                     fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-                    fontSize = 24.sp,
+                    fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -227,7 +229,7 @@ fun AppleSmartFolderCard(
             Text(
                 text = title,
                 fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-                fontSize = 14.sp,
+                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isDark) Color(0xFFEBEBF5).copy(alpha = 0.78f) else Color(0xFF5C5C60),
                 maxLines = 1
@@ -249,7 +251,7 @@ fun TypePill(type: EntryType) {
             text = type.label,
             color = fg,
             fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-            fontSize = 12.sp,
+            fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
@@ -263,7 +265,7 @@ fun SmallBadge(text: String, bg: Color, fg: Color) {
             text = text,
             color = fg,
             fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-            fontSize = 12.sp,
+            fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
         )
@@ -371,7 +373,7 @@ fun PhotoBubble(localPath: String?, onClick: (String) -> Unit, onLongClick: () -
         bitmap = bmp.asImageBitmap(), contentDescription = "عکس", contentScale = ContentScale.Crop,
         modifier = touch
     ) else Box(touch.background(extra.searchBg), contentAlignment = Alignment.Center) {
-        Text("عکس روی این گوشی نیست", fontSize = 14.sp, color = extra.mutedText)
+        Text("عکس روی این گوشی نیست", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText)
     }
 }
 
@@ -553,7 +555,7 @@ fun PermissionSettingsDialog(
                 Text(
                     text = title,
                     fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-                    fontSize = 16.sp,
+                    fontSize = TypeSize.callout, lineHeight = TypeLine.callout,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -561,7 +563,7 @@ fun PermissionSettingsDialog(
                 Text(
                     text = message,
                     fontFamily = ir.sarvak.app.ui.theme.Vazirmatn,
-                    fontSize = 15.sp,
+                    fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                     color = extra.mutedText
                 )
                 Spacer(Modifier.height(16.dp))

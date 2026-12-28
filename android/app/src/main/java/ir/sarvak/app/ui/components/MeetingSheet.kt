@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.outlined.Sms
@@ -168,14 +170,14 @@ internal fun JalaliMonth(selected: Long, today: Long, onPick: (Long) -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             MonthArrow(Icons.Rounded.ChevronRight, "ماه قبل", !isFirstMonth) { first = PersianDate.monthStart(first - 86_400_000L) }
             Text(
-                PersianDate.formatDate(first).substringAfter(' '), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                PersianDate.formatDate(first).substringAfter(' '), fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center, modifier = Modifier.weight(1f)
             )
             MonthArrow(Icons.Rounded.ChevronLeft, "ماه بعد", true) { first = PersianDate.monthStart(days.last() + 36 * 3_600_000L) }
         }
         Row(Modifier.fillMaxWidth()) {
             listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach {
-                Text(it, fontSize = 13.sp, color = extra.mutedText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
+                Text(it, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
             }
         }
         (List<Long?>(lead) { null } + days).chunked(7).forEach { week ->
@@ -196,7 +198,7 @@ internal fun JalaliMonth(selected: Long, today: Long, onPick: (Long) -> Unit) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    PersianDate.toPersianDigits(date.day.toString()), fontSize = 17.sp,
+                                    PersianDate.toPersianDigits(date.day.toString()), fontSize = TypeSize.body, lineHeight = TypeLine.body,
                                     fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Normal,
                                     color = when {
                                         isSelected -> onAccent()
@@ -261,7 +263,7 @@ internal fun TimeWheel(label: String, count: Int, step: Int, value: Int, onChang
                     val shown = if (active && index == start) value else index % count * step
                     Text(
                         PersianDate.toPersianDigits(shown.toString().padStart(2, '0')),
-                        fontSize = if (active) 21.sp else 18.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        fontSize = if (active) TypeSize.heading1 else TypeSize.subheading, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (active) MaterialTheme.colorScheme.onSurface else extra.mutedText.copy(alpha = 0.55f)
                     )
                 }

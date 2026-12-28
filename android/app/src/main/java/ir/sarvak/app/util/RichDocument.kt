@@ -100,16 +100,15 @@ object RichDocumentEngine {
      * پاراگراف‌های فارسی/عربی -> RTL (true) | پاراگراف‌های انگلیسی -> LTR (false)
      */
     fun detectParagraphIsRtl(text: String, defaultRtl: Boolean = true): Boolean {
-        for (ch in text) {
-            val code = ch.code
-            // حروف فارسی/عربی/عبری
-            if (code in 0x0590..0x08FF || code in 0xFB1D..0xFDFF || code in 0xFE70..0xFEFF) {
-                return true
+        // اولین حرف جهت‌دار؛ رقم، نشانه، نیم‌فاصله و ایموجی جهت را تعیین نمی‌کنند
+        var i = 0
+        while (i < text.length) {
+            val code = text.codePointAt(i)
+            when (Character.getDirectionality(code)) {
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return true
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return false
             }
-            // حروف لاتین
-            if (code in 0x0041..0x005A || code in 0x0061..0x007A || code in 0x00C0..0x02AF) {
-                return false
-            }
+            i += Character.charCount(code)
         }
         return defaultRtl
     }

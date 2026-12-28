@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.key
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -162,7 +164,7 @@ fun MoneyPanel(now: Long) {
     // بی‌توضیح‌ها تا جواب نگیرند بالا می‌مانند، حتی از روزهای قبل
     val rows = items.filter { it.isBlank } + items.filter { !it.isBlank && it.at >= from }
     if (rows.isEmpty()) Text(
-        "هنوز چیزی ثبت نشده است. + بالا را بزنید.", fontSize = 16.sp, lineHeight = 24.sp, color = extra.mutedText,
+        "هنوز چیزی ثبت نشده است. + بالا را بزنید.", fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = extra.mutedText,
         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
     ) else HubCard {
         rows.take(if (full) Int.MAX_VALUE else SHOWN).forEachIndexed { i, tx ->
@@ -172,7 +174,7 @@ fun MoneyPanel(now: Long) {
         if (rows.size > SHOWN) {
             HubDivider()
             Box(Modifier.fillMaxWidth().height(54.dp).iosPressClickable { full = !full }, contentAlignment = Alignment.Center) {
-                Text(if (full) "کمتر" else "دیدن همه", fontSize = 16.sp, color = extra.noteText)
+                Text(if (full) "کمتر" else "دیدن همه", fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = extra.noteText)
             }
         }
     }
@@ -193,7 +195,7 @@ private fun GlassSegments(labels: List<String>, chosen: Int, onPick: (Int) -> Un
                     Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(if (on) extra.noteSoft else Color.Transparent)
                         .semantics { selected = on }.clickable { onPick(i) },
                     contentAlignment = Alignment.Center
-                ) { Text(label, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, color = if (on) extra.noteText else MaterialTheme.colorScheme.onSurface) }
+                ) { Text(label, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, color = if (on) extra.noteText else MaterialTheme.colorScheme.onSurface) }
             }
         }
     }
@@ -205,9 +207,9 @@ fun SumRow(icon: ImageVector, label: String, value: Long) {
     val extra = LocalSarvakColors.current
     Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = extra.note, modifier = Modifier.size(22.dp))
-        Text(label, fontSize = 17.sp, lineHeight = 24.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 14.dp))
-        Text(plain(value), fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = if (value == 0L) extra.mutedText else MaterialTheme.colorScheme.onSurface)
-        Text("تومان", fontSize = 14.sp, color = extra.mutedText, modifier = Modifier.padding(start = 6.dp))
+        Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 14.dp))
+        Text(plain(value), fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, maxLines = 1, color = if (value == 0L) extra.mutedText else MaterialTheme.colorScheme.onSurface)
+        Text("تومان", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -232,17 +234,17 @@ private fun MoneyRow(tx: MoneyTx, account: String?, onClick: () -> Unit) {
                     tx.kind.isNotEmpty() -> tx.kind
                     else -> if (tx.isIn) "بابت چه بود؟" else "برای چه بود؟"
                 },
-                fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (tx.isBlank) extra.noteText else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 listOfNotNull(PersianDate.formatShortDate(tx.at), tx.kind.takeIf { it.isNotEmpty() && tx.note.isNotEmpty() }, account).joinToString(" · "),
-                fontSize = 15.5.sp, lineHeight = 21.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText
+                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText
             )
         }
         // نشانه‌ی چپ‌به‌راست تا «+» همیشه سمت چپ عدد بماند
         Text(
-            (if (income) "\u200E+" else "") + plain(tx.amount), fontSize = 17.sp, lineHeight = 23.sp, maxLines = 1,
+            (if (income) "\u200E+" else "") + plain(tx.amount), fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 1,
             color = if (tx.transfer) extra.mutedText else if (income) extra.feedback else MaterialTheme.colorScheme.onSurface
         )
     }
@@ -281,12 +283,12 @@ private fun MoneyCard(form: MoneyUi.Form, ledger: Ledger, onDismiss: () -> Unit,
                 }
                 AmountField(amount, focus = focus) { amount = it }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    if (tx.note.isEmpty()) Text(if (tx.isIn) "بابت چه بود؟" else "برای چه بود؟", fontSize = 17.sp, lineHeight = 25.sp, color = extra.mutedText)
+                    if (tx.note.isEmpty()) Text(if (tx.isIn) "بابت چه بود؟" else "برای چه بود؟", fontSize = TypeSize.body, lineHeight = TypeLine.body, color = extra.mutedText)
                     BasicTextField(
                         value = tx.note, onValueChange = { tx = tx.copy(note = it.replace('\n', ' ')) }, maxLines = 2,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 25.sp, color = MaterialTheme.colorScheme.onSurface),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = TypeSize.body, lineHeight = TypeLine.body, color = MaterialTheme.colorScheme.onSurface),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { finish() }),
-                        cursorBrush = SolidColor(extra.note), modifier = Modifier.fillMaxWidth().focusRequester(noteFocus).semantics { contentDescription = "توضیح" }
+                        cursorBrush = SolidColor(extra.cursor), modifier = Modifier.fillMaxWidth().focusRequester(noteFocus).semantics { contentDescription = "توضیح" }
                     )
                 }
                 CardTools(enabled = value > 0, onDone = { finish() }) {
@@ -330,15 +332,15 @@ internal fun AmountField(value: TextFieldValue, focus: FocusRequester = remember
     LaunchedEffect(Unit) { if (autofocus) { withFrameNanos { }; runCatching { focus.requestFocus() }; keyboard?.show() } }
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            if (value.text.isEmpty()) Text("مبلغ", fontSize = 26.sp, lineHeight = 38.sp, color = extra.mutedText)
+            if (value.text.isEmpty()) Text("مبلغ", fontSize = TypeSize.noteTitle, lineHeight = TypeLine.noteTitle, color = extra.mutedText)
             BasicTextField(
                 value = value, onValueChange = { onChange(grouped(it.text)) }, singleLine = true,
-                textStyle = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), cursorBrush = SolidColor(extra.note),
+                textStyle = MaterialTheme.typography.headlineMedium.copy(fontSize = TypeSize.noteTitle, lineHeight = TypeLine.noteTitle, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), cursorBrush = SolidColor(extra.cursor),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "مبلغ" }
             )
         }
-        Text("تومان", fontSize = 15.sp, color = extra.mutedText)
+        Text("تومان", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText)
     }
 }
 
@@ -413,7 +415,7 @@ private fun BankSmsSwitch() {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { on = BankNotice.isOn(app); refused = !on }
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("خواندن پیامک بانک", fontSize = 17.sp, modifier = Modifier.weight(1f))
+            Text("خواندن پیامک بانک", fontSize = TypeSize.body, lineHeight = TypeLine.body, modifier = Modifier.weight(1f))
             Switch(on, { want ->
                 app.repository.prefs.bankSms = want
                 on = BankNotice.isOn(app); refused = false
@@ -423,13 +425,13 @@ private fun BankSmsSwitch() {
         Text(
             if (refused) "گوشی اجازه نداد. دکمه‌ی پایین را بزنید و در «مجوزها»، پیامک را روشن کنید. اگر خاکستری بود، در همان صفحه سه‌نقطه‌ی بالا را بزنید، «اجازه‌ی تنظیمات محدودشده» را انتخاب کنید و دوباره امتحان کنید."
             else "بعد از هر واریز یا برداشت می‌پرسد برای چه بود. متن پیامک جایی ذخیره نمی‌شود.",
-            fontSize = 14.sp, lineHeight = 22.sp, color = extra.mutedText, modifier = Modifier.padding(horizontal = 6.dp)
+            fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, modifier = Modifier.padding(horizontal = 6.dp)
         )
         if (refused) {
             Box(Modifier.fillMaxWidth().height(52.dp).clickable {
                 runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
                     .onFailure { Toast.makeText(context, "تنظیمات گوشی باز نشد.", Toast.LENGTH_SHORT).show() }
-            }, contentAlignment = Alignment.Center) { Text("باز کردن تنظیمات گوشی", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = extra.noteText) }
+            }, contentAlignment = Alignment.Center) { Text("باز کردن تنظیمات گوشی", fontSize = TypeSize.callout, lineHeight = TypeLine.callout, fontWeight = FontWeight.Medium, color = extra.noteText) }
         }
     }
 }
@@ -445,7 +447,7 @@ private fun <T> EditableList(title: String, hint: String, items: List<T>, label:
             items.forEach { item ->
                 if (editing == item) InlineField(label(item), label(item), autofocus = true, onDelete = { editing = null; onDelete(item) }) { editing = null; if (it != label(item)) onRename(item, it) }
                 else Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).clickable { editing = item }.padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(label(item), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label(item), fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             InlineField("", hint, autofocus = false, onDelete = null) { onAdd(it) }
@@ -466,12 +468,12 @@ private fun InlineField(start: String, hint: String, autofocus: Boolean, onDelet
     DisposableEffect(Unit) { onDispose { done() } }
     Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            if (text.text.isEmpty()) Text(hint, fontSize = 17.sp, color = extra.mutedText)
+            if (text.text.isEmpty()) Text(hint, fontSize = TypeSize.body, lineHeight = TypeLine.body, color = extra.mutedText)
             BasicTextField(
                 value = text, onValueChange = { text = it }, singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = TypeSize.body, lineHeight = TypeLine.body, color = MaterialTheme.colorScheme.onSurface),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { done() }),
-                cursorBrush = SolidColor(extra.note), modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = hint }
+                cursorBrush = SolidColor(extra.cursor), modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = hint }
             )
         }
         if (onDelete != null) Box(Modifier.size(44.dp).clip(CircleShape).clickable { dropped = true; onDelete() }, contentAlignment = Alignment.Center) {

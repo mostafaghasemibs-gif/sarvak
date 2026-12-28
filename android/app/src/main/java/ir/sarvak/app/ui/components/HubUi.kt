@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -55,7 +57,7 @@ fun HubTitle(title: String, subtitle: String?, modifier: Modifier = Modifier) {
     Column(modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 10.dp)) {
         Text(title, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (subtitle != null) {
-            Text(subtitle, fontSize = 16.sp, lineHeight = 21.sp, color = LocalSarvakColors.current.mutedText, modifier = Modifier.padding(top = 2.dp))
+            Text(subtitle, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = LocalSarvakColors.current.mutedText, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -64,7 +66,7 @@ fun HubTitle(title: String, subtitle: String?, modifier: Modifier = Modifier) {
 @Composable
 fun HubQuietHeader(title: String) {
     Text(
-        title, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, color = LocalSarvakColors.current.mutedText,
+        title, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.Medium, color = LocalSarvakColors.current.mutedText,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
     )
 }
@@ -79,10 +81,10 @@ fun HubRecentRow(label: String, date: String, onLongClick: () -> Unit, onClick: 
     ) {
         Box(Modifier.width(52.dp).padding(end = 2.dp), contentAlignment = Alignment.Center) { leading() }
         Text(
-            label, fontSize = 15.sp, lineHeight = 22.sp, color = if (faded) muted else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f),
+            label, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = if (faded) muted else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.74f),
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
         )
-        Text(date, fontSize = 13.sp, color = muted, modifier = Modifier.padding(start = 10.dp))
+        Text(date, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = muted, modifier = Modifier.padding(start = 10.dp))
     }
 }
 
@@ -99,7 +101,7 @@ fun HubSectionHeader(title: String, collapsed: Boolean = false, showChevron: Boo
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = MaterialTheme.colorScheme.onSurface)
+        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1), color = MaterialTheme.colorScheme.onSurface)
         if (onToggle != null && (showChevron || collapsed)) {
             Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = LocalSarvakColors.current.mutedText, modifier = Modifier.size(21.dp).rotate(rotation))
         }
@@ -137,12 +139,12 @@ fun HubRow(
         Icon(icon, contentDescription = null, tint = extra.note, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
         Text(
-            label, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface,
+            label, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
         )
         if (actions != null) actions() else {
             if (count != null) {
-                Text(PersianDate.toPersianDigits(count.toString()), fontSize = 16.sp, color = extra.mutedText)
+                Text(PersianDate.toPersianDigits(count.toString()), fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = extra.mutedText)
                 Spacer(Modifier.width(8.dp))
             }
             RowChevron(modifier = Modifier, tint = Color(0xFFC7C7CC), size = 13.dp)
@@ -161,8 +163,8 @@ fun HubActionRow(icon: ImageVector, label: String, hint: String, onClick: () -> 
         Icon(icon, contentDescription = null, tint = extra.note, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(label, fontSize = 17.sp, lineHeight = 25.sp, color = MaterialTheme.colorScheme.onSurface)
-            Text(hint, fontSize = 13.5.sp, lineHeight = 20.sp, color = extra.mutedText)
+            Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, color = MaterialTheme.colorScheme.onSurface)
+            Text(hint, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText)
         }
     }
 }

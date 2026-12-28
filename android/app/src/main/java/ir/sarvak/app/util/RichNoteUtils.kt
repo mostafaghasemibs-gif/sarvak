@@ -1,5 +1,6 @@
 package ir.sarvak.app.util
 
+import ir.sarvak.app.ui.theme.TypeSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -89,9 +90,9 @@ object RichNoteUtils {
                 appendInlineFormatted(this, cleanLine, accentColor, highlightBg)
                 val lineEnd = length
                 if (isH1 && lineEnd > lineStart) {
-                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 19.sp), lineStart, lineEnd)
+                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = TypeSize.heading2), lineStart, lineEnd)
                 } else if (isH2 && lineEnd > lineStart) {
-                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 16.5.sp), lineStart, lineEnd)
+                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = TypeSize.body), lineStart, lineEnd)
                 }
                 if (lineIdx < lines.lastIndex) append("\n")
             }

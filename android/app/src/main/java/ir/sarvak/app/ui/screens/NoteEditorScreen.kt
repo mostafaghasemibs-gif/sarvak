@@ -1,5 +1,10 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.theme.AppSpacing
+import ir.sarvak.app.ui.theme.AppTypography
+import androidx.compose.foundation.layout.wrapContentWidth
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import ir.sarvak.app.ui.components.PickCard
 import ir.sarvak.app.ui.components.ColorDots
 import ir.sarvak.app.ui.components.CardPills
@@ -660,21 +665,19 @@ fun NoteEditorScreen(
                 .nestedScroll(nestedScrollConnection)
                 .verticalScroll(scrollState)
                 .statusBarsPadding()
-                .padding(top = 62.dp, bottom = if (inking) 640.dp else 152.dp, start = 24.dp, end = 24.dp)
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = AppSpacing.readingWidth)
+                .padding(top = 62.dp, bottom = if (inking) 640.dp else 152.dp, start = AppSpacing.editorHorizontal, end = AppSpacing.editorHorizontal)
                 .onGloballyPositioned { sheet[0] = it }
         ) {
         // خود جعبه‌های متن قاعده‌ی معمولی را دارند، وگرنه با اسکرول صفحه دعوا می‌کنند
         CompositionLocalProvider(LocalBringIntoViewSpec provides fieldSpec) {
-            // با کشیدن صفحه به پایین، تاریخ ویرایش دیده می‌شود
-            if (pullDownPx.value > 1f) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(with(density) { (pullDownPx.value * 0.7f).toDp() })
-                        .graphicsLayer { alpha = (pullDownPx.value / maxPullPx).coerceIn(0f, 1f) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(PersianDate.formatDateTime(entry.updatedAt), fontSize = 13.sp, color = extra.mutedText)
-                }
-            }
+            Text(
+                PersianDate.formatNoteStamp(entry.updatedAt),
+                style = AppTypography.metadata.copy(textAlign = TextAlign.Center, textDirection = TextDirection.Rtl),
+                color = extra.mutedText,
+                modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.metadataBottom)
+            )
 
             // نمایش مبلغ معامله فقط اگر نوع یادداشت «معامله» باشد
             if (type == EntryType.DEAL) {
@@ -750,9 +753,22 @@ fun NoteEditorScreen(
 
             // رندر بلاک‌های واقعی WYSIWYG با تشخیص مستقل جهت (BiDi RTL/LTR) برای هر پاراگراف
             var numberedCounter = 0
+            var previousType: RichBlockType? = null
+            var gapPlaced = false
             blocks.forEachIndexed { idx, block ->
                 if (block.type == RichBlockType.NUMBERED) numberedCounter++ else if (!block.isOverlay) numberedCounter = 0
                 val displayNumber = numberedCounter
+
+                // فاصله پیش از دست‌نوشته‌ی روی متن گذاشته می‌شود تا خط‌ها از متن خودشان جدا نیفتند
+                if (!gapPlaced) {
+                    val next = blocks.drop(idx).firstOrNull { !it.isOverlay }
+                    if (next != null) {
+                        val gap = AppSpacing.between(previousType, next.type)
+                        if (gap > 0.dp) Spacer(Modifier.height(gap))
+                        gapPlaced = true
+                    }
+                }
+                if (!block.isOverlay) { previousType = block.type; gapPlaced = false }
 
                 if (block.type == RichBlockType.DRAWING) {
                     InkView(
@@ -780,7 +796,6 @@ fun NoteEditorScreen(
                             saveTick++
                         }
                     )
-                    Spacer(Modifier.height(10.dp))
                 } else {
                     val requester = focusRequesters.getOrPut(block.id) { FocusRequester() }
                     val curSel = selectionMap[block.id] ?: TextRange(block.text.length)
@@ -798,71 +813,13 @@ fun NoteEditorScreen(
                     val paragraphDir = if (isRtl) TextDirection.Rtl else TextDirection.Ltr
                     val paragraphAlign = if (isRtl) TextAlign.Right else TextAlign.Left
 
-                    val editorPlatformStyle = PlatformTextStyle(includeFontPadding = false)
-                    val editorLineHeightStyle = LineHeightStyle(
-                        alignment = LineHeightStyle.Alignment.Center,
-                        trim = LineHeightStyle.Trim.None
+                    val checkedItem = block.type == RichBlockType.CHECKLIST && block.checked
+                    val baseStyle = AppTypography.block(block.type, scale).copy(
+                        color = if (checkedItem) extra.mutedText else extra.bodyText,
+                        textDecoration = if (checkedItem) TextDecoration.LineThrough else TextDecoration.None,
+                        textDirection = paragraphDir,
+                        textAlign = paragraphAlign
                     )
-
-                    val baseStyle = when (block.type) {
-                        RichBlockType.TITLE -> TextStyle(
-                            fontFamily = Vazirmatn,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = (26f * scale).sp,
-                            lineHeight = (38f * scale).sp,
-                            letterSpacing = 0.sp,
-                            color = extra.bodyText,
-                            textDirection = paragraphDir,
-                            textAlign = paragraphAlign,
-                            platformStyle = editorPlatformStyle,
-                            lineHeightStyle = editorLineHeightStyle
-                        )
-                        RichBlockType.HEADING -> TextStyle(
-                            fontFamily = Vazirmatn,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = (21f * scale).sp,
-                            lineHeight = (31f * scale).sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textDirection = paragraphDir,
-                            textAlign = paragraphAlign,
-                            platformStyle = editorPlatformStyle,
-                            lineHeightStyle = editorLineHeightStyle
-                        )
-                        RichBlockType.SUBHEADING -> TextStyle(
-                            fontFamily = Vazirmatn,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = (18f * scale).sp,
-                            lineHeight = (31f * scale).sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textDirection = paragraphDir,
-                            textAlign = paragraphAlign,
-                            platformStyle = editorPlatformStyle,
-                            lineHeightStyle = editorLineHeightStyle
-                        )
-                        RichBlockType.QUOTE -> TextStyle(
-                            fontFamily = Vazirmatn,
-                            fontStyle = FontStyle.Italic,
-                            fontSize = (17f * scale).sp,
-                            lineHeight = (28f * scale).sp,
-                            color = extra.bodyText,
-                            textDirection = paragraphDir,
-                            textAlign = paragraphAlign,
-                            platformStyle = editorPlatformStyle,
-                            lineHeightStyle = editorLineHeightStyle
-                        )
-                        else -> TextStyle(
-                            fontFamily = Vazirmatn,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = (17f * scale).sp,
-                            lineHeight = (28f * scale).sp,
-                            color = if (block.type == RichBlockType.CHECKLIST && block.checked) extra.mutedText else extra.bodyText,
-                            textDecoration = if (block.type == RichBlockType.CHECKLIST && block.checked) TextDecoration.LineThrough else TextDecoration.None,
-                            textDirection = paragraphDir,
-                            textAlign = paragraphAlign,
-                            platformStyle = editorPlatformStyle,
-                            lineHeightStyle = editorLineHeightStyle
-                        )
-                    }
 
                     val blockHlColor = HighlightPalette.getOrElse(block.highlightColorIndex) { accentYellow }
                     val blockHighlightBg = blockHlColor.copy(alpha = if (isDark) 0.34f else 0.28f)
@@ -892,33 +849,19 @@ fun NoteEditorScreen(
                         else -> if (blocks.size == 1 || (blocks.size == 2 && idx == 1 && block.text.isEmpty())) "شروع به نوشتن کنید..." else ""
                     }
 
-                    // خط بعد از Enter همان فاصله‌ی خط معمولی را دارد؛ پاراگراف با یک خط خالی جدا می‌شود
-                    val topPad = when (block.type) {
-                        RichBlockType.TITLE -> if (idx == 0) 0.dp else 12.dp
-                        RichBlockType.HEADING -> if (idx == 0) 0.dp else 10.dp
-                        RichBlockType.SUBHEADING -> if (idx == 0) 0.dp else 6.dp
-                        RichBlockType.CHECKLIST -> 2.dp
-                        else -> 0.dp
-                    }
-                    val bottomPad = when (block.type) {
-                        RichBlockType.TITLE -> 6.dp
-                        RichBlockType.HEADING, RichBlockType.SUBHEADING, RichBlockType.CHECKLIST -> 2.dp
-                        else -> 0.dp
-                    }
-
                     CompositionLocalProvider(LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                     Column(
                         modifier = Modifier
                             .spot(block.id)
                             .fillMaxWidth()
-                            .padding(start = (block.indent.coerceIn(0, 4) * 20).dp, top = topPad, bottom = bottomPad)
+                            .padding(start = AppSpacing.indent * block.indent.coerceIn(0, 4))
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().then(
                                 if (block.type == RichBlockType.QUOTE) Modifier.drawBehind {
                                     val w = 3.dp.toPx()
-                                    drawRect(Color(0xFFC2C2C6), Offset(if (isRtl) size.width - w else 0f, 0f), androidx.compose.ui.geometry.Size(w, size.height))
-                                }.padding(start = 13.dp) else Modifier
+                                    drawRect(extra.hairline, Offset(if (isRtl) size.width - w else 0f, 0f), androidx.compose.ui.geometry.Size(w, size.height))
+                                }.padding(start = 3.dp + AppSpacing.quoteGap) else Modifier
                             ),
                             verticalAlignment = Alignment.Top
                         ) {
@@ -929,7 +872,8 @@ fun NoteEditorScreen(
                                         contentDescription = "تیک",
                                         tint = if (block.checked) accentYellow else Color(0xFFC2C2C6),
                                         modifier = Modifier
-                                            .padding(top = 3.dp, start = 22.dp, end = 18.dp)
+                                            // وسطِ خط اول می‌ماند، در هر اندازه‌ی قلم
+                                            .padding(top = with(density) { ((baseStyle.lineHeight.toDp() - 22.dp) / 2).coerceAtLeast(0.dp) }, start = 2.dp, end = AppSpacing.checkGap)
                                             .size(22.dp)
                                             .clip(CircleShape)
                                             .clickable {
@@ -947,20 +891,20 @@ fun NoteEditorScreen(
                                 RichBlockType.BULLET -> {
                                     Text(
                                         text = "•",
-                                        fontSize = 18.sp,
+                                        fontSize = TypeSize.subheading, lineHeight = TypeLine.subheading,
                                         fontWeight = FontWeight.Bold,
                                         color = extra.bodyText,
-                                        modifier = Modifier.padding(start = 4.dp, end = 10.dp)
+                                        modifier = Modifier.padding(start = 2.dp, end = AppSpacing.markerGap)
                                     )
                                 }
                                 RichBlockType.NUMBERED -> {
                                     Text(
                                         text = "${PersianDate.toPersianDigits(displayNumber.toString())}.",
                                         fontFamily = Vazirmatn,
-                                        fontSize = (17f * scale).sp, lineHeight = (28f * scale).sp,
+                                        fontSize = TypeSize.body * scale, lineHeight = TypeLine.body * scale,
                                         fontWeight = FontWeight.Normal,
                                         color = extra.bodyText,
-                                        modifier = Modifier.padding(end = 8.dp).widthIn(min = 20.dp)
+                                        modifier = Modifier.padding(end = AppSpacing.markerGap).widthIn(min = 20.dp)
                                     )
                                 }
                                 else -> Unit
@@ -1032,7 +976,7 @@ fun NoteEditorScreen(
                                         }
                                     },
                                     textStyle = baseStyle,
-                                    cursorBrush = SolidColor(accentYellow),
+                                    cursorBrush = SolidColor(extra.cursor),
                                     visualTransformation = visualTransformation,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1087,7 +1031,7 @@ fun NoteEditorScreen(
                                     Text(
                                         text = "درج نتیجه: ${mathSuggestion.resultFormatted}",
                                         fontFamily = Vazirmatn,
-                                        fontSize = 13.sp,
+                                        fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
                                         fontWeight = FontWeight.SemiBold,
                                         color = accentYellow,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -1527,10 +1471,10 @@ private fun SlidingStyleSegmentedBar(
 ) {
     val styles = remember {
         listOf(
-            Triple(RichBlockType.TITLE, "عنوان", 16.5.sp to FontWeight.Bold),
-            Triple(RichBlockType.HEADING, "تیتر", 15.sp to FontWeight.Bold),
-            Triple(RichBlockType.SUBHEADING, "زیرتیتر", 13.sp to FontWeight.SemiBold),
-            Triple(RichBlockType.BODY, "متن", 14.5.sp to FontWeight.Normal)
+            Triple(RichBlockType.TITLE, "عنوان", TypeSize.body to FontWeight.Bold),
+            Triple(RichBlockType.HEADING, "تیتر", TypeSize.secondary to FontWeight.Bold),
+            Triple(RichBlockType.SUBHEADING, "زیرتیتر", TypeSize.footnote to FontWeight.SemiBold),
+            Triple(RichBlockType.BODY, "متن", TypeSize.secondary to FontWeight.Normal)
         )
     }
     val selectedIndex = styles.indexOfFirst { it.first == activeType }.takeIf { it >= 0 } ?: 3
@@ -1618,7 +1562,7 @@ private fun PopoverMenuRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(label, fontSize = 16.sp, color = textColor, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(label, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = textColor, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -1761,7 +1705,7 @@ private fun RichTableEditorBlock(
                             },
                             textStyle = TextStyle(
                                 fontFamily = Vazirmatn,
-                                fontSize = 14.sp,
+                                fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                 fontWeight = if (rIdx == 0) FontWeight.Bold else FontWeight.Normal,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textDirection = TextDirection.Content

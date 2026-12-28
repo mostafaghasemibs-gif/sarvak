@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.rounded.SwapVert
@@ -136,8 +138,8 @@ private fun LaneHeader(lane: ActionLane, count: Int, open: Boolean, modifier: Mo
             Box(Modifier.size(30.dp).clip(CircleShape).background(tintOf(lane)), contentAlignment = Alignment.Center) {
                 Icon(iconOf(lane), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             }
-            Text(lane.label, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
-            Text(if (count > 0) PersianDate.toPersianDigits(count.toString()) else "", fontSize = 17.sp, maxLines = 1, color = extra.mutedText, modifier = Modifier.weight(1f))
+            Text(lane.label, fontSize = TypeSize.heading2, lineHeight = TypeLine.heading2, fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+            Text(if (count > 0) PersianDate.toPersianDigits(count.toString()) else "", fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 1, color = extra.mutedText, modifier = Modifier.weight(1f))
             Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = extra.mutedText, modifier = Modifier.size(22.dp).rotate(turn))
         }
     }
@@ -174,15 +176,15 @@ private fun ActionRow(
                     if (Landing.ticked == e.uuid) TickCircleOnce(24.dp) else TickCircle(false, 24.dp, closed = Outcomes.isUnfinished(e))
                 }
                 Column(Modifier.weight(1f).padding(start = 8.dp, top = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(title, fontSize = 16.5.sp, lineHeight = 25.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth())
+                    Text(title, fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth())
                     val sofar = Outcomes.label(e)
-                    if (sofar.isNotEmpty() && !e.hidden) Text(sofar, fontSize = 13.5.sp, lineHeight = 20.sp, maxLines = 1, textAlign = TextAlign.Start, color = extra.noteText)
+                    if (sofar.isNotEmpty() && !e.hidden) Text(sofar, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 1, textAlign = TextAlign.Start, color = extra.noteText)
                     if (due != null || item.contactName.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (due != null) Text(
-                            "${PersianDate.formatShortDate(due)} · ${PersianDate.formatTime(due)}", fontSize = 13.5.sp, lineHeight = 20.sp, maxLines = 1,
+                            "${PersianDate.formatShortDate(due)} · ${PersianDate.formatTime(due)}", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 1,
                             fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal, color = if (late) extra.red else extra.mutedText
                         )
-                        if (item.contactName.isNotBlank()) Text(item.contactName, fontSize = 13.5.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
+                        if (item.contactName.isNotBlank()) Text(item.contactName, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
                     }
                 }
             }
@@ -204,7 +206,7 @@ private fun AddRow(lane: ActionLane, alone: Boolean, modifier: Modifier, onAdd: 
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, contentDescription = null, tint = extra.noteText, modifier = Modifier.size(24.dp)) }
-            Text("اقدام تازه", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = extra.noteText, maxLines = 1)
+            Text("اقدام تازه", fontSize = TypeSize.callout, lineHeight = TypeLine.callout, fontWeight = FontWeight.Medium, color = extra.noteText, maxLines = 1)
         }
     }
 }
@@ -318,7 +320,7 @@ private fun StepsStep(steps: List<ActionSubtask>, onChange: (List<ActionSubtask>
                 Box(Modifier.size(40.dp).clip(CircleShape).clickable { onChange(steps.map { if (it.id == s.id) it.copy(done = !it.done) else it }) }.semantics { contentDescription = "انجام ${s.text}" }, contentAlignment = Alignment.Center) {
                     Box(Modifier.size(21.dp).clip(CircleShape).background(if (s.done) extra.note else Color.Transparent).border(1.5.dp, if (s.done) extra.note else Color(0xFFB4B4BA), CircleShape))
                 }
-                Text(s.text, fontSize = 16.sp, lineHeight = 24.sp, color = if (s.done) extra.mutedText else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text(s.text, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = if (s.done) extra.mutedText else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 Box(Modifier.size(40.dp).clip(CircleShape).clickable { onChange(steps.filterNot { it.id == s.id }) }.semantics { contentDescription = "برداشتن ${s.text}" }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Close, contentDescription = null, tint = extra.mutedText, modifier = Modifier.size(17.dp))
                 }
@@ -339,7 +341,7 @@ fun PersonStep(people: List<ContactEntity>, chosen: ContactEntity?, question: St
         found.forEach { p ->
             Row(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(14.dp)).clickable { onPick(p) }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ContactAvatar(name = p.name, colorIndex = p.avatarColor, size = 30.dp, photoUri = p.avatarUri)
-                Text(p.name, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                Text(p.name, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp))
             }
         }
         if (found.isEmpty()) CardQuestion("کسی با این نام نیست.")

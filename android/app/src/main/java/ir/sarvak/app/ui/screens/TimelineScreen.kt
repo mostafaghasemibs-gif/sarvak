@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -447,7 +449,7 @@ fun TimelineScreen(
                         LiquidGlassSurface(shape = CircleShape, elevation = 3.dp, modifier = Modifier.padding(top = 3.dp).widthIn(max = 250.dp)) {
                             Row(Modifier.padding(start = 13.dp, end = 8.dp, top = 2.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 if (contact.isLocked) Icon(NotesGlyphs.Lock, contentDescription = "قفل‌شده", tint = extra.note, modifier = Modifier.size(14.dp))
-                                Text(contact.name, fontSize = 15.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Text(contact.name, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = extra.mutedText, modifier = Modifier.size(17.dp))
                             }
                         }
@@ -459,9 +461,9 @@ fun TimelineScreen(
                         else -> "تسویه‌شده"
                     }.removeSuffix(" تومان")
                     if (contact.company.isNotBlank() || money.isNotEmpty()) Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        if (contact.company.isNotBlank()) Text(contact.company, fontSize = 12.5.sp, lineHeight = 19.sp, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (contact.company.isNotBlank() && money.isNotEmpty()) Text("·", fontSize = 12.5.sp, lineHeight = 19.sp, color = extra.mutedText)
-                        if (money.isNotEmpty()) Text(money, fontSize = 12.5.sp, lineHeight = 19.sp, color = extra.mutedText, maxLines = 1, modifier = Modifier.clickable { showBalanceDialog = true })
+                        if (contact.company.isNotBlank()) Text(contact.company, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (contact.company.isNotBlank() && money.isNotEmpty()) Text("·", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText)
+                        if (money.isNotEmpty()) Text(money, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = extra.mutedText, maxLines = 1, modifier = Modifier.clickable { showBalanceDialog = true })
                     }
                 }
                 Box(Modifier.align(Alignment.TopEnd)) {
@@ -509,7 +511,7 @@ fun TimelineScreen(
                         Column(Modifier.fillMaxWidth().iosPressScale { if (f == null) more = true else filter = f },
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(Modifier.height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(f?.label ?: if (active) filter.label else "بیشتر", fontFamily = Vazirmatn, fontSize = 14.sp,
+                                Text(f?.label ?: if (active) filter.label else "بیشتر", fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, color = ink, maxLines = 1)
                                 if (f == null) Icon(Icons.Rounded.ExpandMore, null, Modifier.size(16.dp), tint = ink)
                             }
@@ -531,8 +533,8 @@ fun TimelineScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (filter == TimelineFilter.ALL) {
-                        Text("با ${contact.name} از کجا شروع کنیم؟", fontSize = 20.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                        Text("یکی را انتخاب کنید", fontSize = 15.sp, color = extra.mutedText, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp))
+                        Text("با ${contact.name} از کجا شروع کنیم؟", fontSize = TypeSize.heading2, lineHeight = TypeLine.heading2, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        Text("یکی را انتخاب کنید", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp))
                         ChatHub {
                             HubActionRow(NotesGlyphs.Compose, "یک نکته بنویسید", "چیزی که باید درباره‌اش یادتان بماند") { writeHere() }
                             HubDivider()
@@ -541,8 +543,8 @@ fun TimelineScreen(
                             HubActionRow(Icons.Rounded.CalendarMonth, "یک جلسه بگذارید", "با روز، ساعت و یادآوری") { showMeeting = true }
                         }
                     } else {
-                        Text("اینجا هنوز خالی است", fontSize = 17.sp, color = extra.mutedText, modifier = Modifier.padding(top = 60.dp))
-                        createFor(filter)?.let { create -> TextButton(onClick = create) { Text("افزودن ${filter.label}", fontSize = 17.sp, color = extra.noteText) } }
+                        Text("اینجا هنوز خالی است", fontSize = TypeSize.body, lineHeight = TypeLine.body, color = extra.mutedText, modifier = Modifier.padding(top = 60.dp))
+                        createFor(filter)?.let { create -> TextButton(onClick = create) { Text("افزودن ${filter.label}", fontSize = TypeSize.body, lineHeight = TypeLine.body, color = extra.noteText) } }
                     }
                 }
             } else {
@@ -654,11 +656,11 @@ fun TimelineScreen(
                     val ink = MaterialTheme.colorScheme.onSurface
                     DockButton(Icons.Rounded.Add, "افزودن", ink) { keyboard?.hide(); createMenuOpen = true }
                     Box(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 7.dp), contentAlignment = Alignment.CenterStart) {
-                        if (compText.isEmpty()) Text(if (directSmsMode) "متن پیامک..." else "اینجا بنویسید…", fontSize = 17.sp, lineHeight = 27.sp, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (compText.isEmpty()) Text(if (directSmsMode) "متن پیامک..." else "اینجا بنویسید…", fontSize = TypeSize.body, lineHeight = TypeLine.body, color = extra.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         BasicTextField(
                             value = compText, onValueChange = { compText = it }, maxLines = 5,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 27.sp, color = ink),
-                            cursorBrush = SolidColor(extra.note),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = TypeSize.body, lineHeight = TypeLine.body, color = ink),
+                            cursorBrush = SolidColor(extra.cursor),
                             modifier = Modifier.fillMaxWidth().focusRequester(noteFocus).onGloballyPositioned { fieldAt[0] = it.boundsInRoot() }
                         )
                     }
@@ -824,7 +826,7 @@ private fun ComposerActionChip(label: String, icon: ImageVector, fg: Color, bg: 
     ) {
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(13.5.dp))
         Spacer(Modifier.width(3.dp))
-        Text(label, fontFamily = Vazirmatn, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, overflow = TextOverflow.Clip)
+        Text(label, fontFamily = Vazirmatn, fontSize = TypeSize.caption2, lineHeight = TypeLine.caption2, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, overflow = TextOverflow.Clip)
     }
 }
 
@@ -852,7 +854,7 @@ private fun ContactActions(
                         chats.forEach { channel ->
                             val icon = remember(channel) { ChatLauncher.icon(context, channel)?.let { runCatching { it.toBitmap(96, 96).asImageBitmap() }.getOrNull() } }
                             DropdownMenuItem(
-                                text = { Text(channel.label, fontSize = 17.sp, fontWeight = FontWeight.Normal) },
+                                text = { Text(channel.label, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.Normal) },
                                 leadingIcon = {
                                     if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
                                     else Icon(NotesGlyphs.Bubble, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
@@ -896,7 +898,7 @@ private fun ContactStatChip(label: String, icon: ImageVector, bg: Color, fg: Col
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(icon, contentDescription = null, tint = if (active) Color.White else fg, modifier = Modifier.size(13.dp))
-        Text(label, fontFamily = Vazirmatn, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = if (active) Color.White else fg)
+        Text(label, fontFamily = Vazirmatn, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, fontWeight = FontWeight.SemiBold, color = if (active) Color.White else fg)
     }
 }
 
@@ -911,7 +913,7 @@ private fun ComposerCircleBtn(icon: ImageVector, desc: String, tint: Color, onCl
 @Composable
 private fun TimelineContextRow(label: String, icon: ImageVector, iconTint: Color = MaterialTheme.colorScheme.onSurface, textColor: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth().iosPressClickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, fontFamily = Vazirmatn, fontSize = 15.sp, color = textColor)
+        Text(label, fontFamily = Vazirmatn, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = textColor)
         Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(19.dp))
     }
 }
@@ -938,7 +940,7 @@ private fun VoiceRecordingBar(seconds: Int, onCancel: () -> Unit, onStopAndSave:
 private fun DayChip(day: Long, modifier: Modifier = Modifier, floating: Boolean = false) {
     val extra = LocalSarvakColors.current
     Surface(modifier, shape = CircleShape, color = if (floating) extra.cardBg else Color.Transparent, shadowElevation = if (floating) 4.dp else 0.dp) {
-        Text(PersianDate.formatFullDay(day), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = extra.mutedText, modifier = Modifier.padding(horizontal = 13.dp, vertical = 4.dp))
+        Text(PersianDate.formatFullDay(day), fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, fontWeight = FontWeight.Medium, color = extra.mutedText, modifier = Modifier.padding(horizontal = 13.dp, vertical = 4.dp))
     }
 }
 

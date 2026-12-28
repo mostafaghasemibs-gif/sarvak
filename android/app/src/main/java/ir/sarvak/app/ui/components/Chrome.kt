@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import ir.sarvak.app.ui.theme.TypeSize
+import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -104,8 +106,8 @@ fun ConfirmDeleteDialog(title: String, message: String, onConfirm: () -> Unit, o
     val extra = LocalSarvakColors.current
     val haptics = LocalHapticFeedback.current
     GlassCard(onLeave = onDismiss) {
-        Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 4.dp))
-        Text(message, fontSize = 15.sp, lineHeight = 23.sp, color = extra.mutedText, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(title, fontSize = TypeSize.subheading, lineHeight = TypeLine.subheading, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(message, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = extra.mutedText, modifier = Modifier.padding(horizontal = 4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("انصراف" to false, "حذف" to true).forEach { (label, danger) ->
                 Box(
@@ -115,7 +117,7 @@ fun ConfirmDeleteDialog(title: String, message: String, onConfirm: () -> Unit, o
                             if (danger) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onConfirm() } else onDismiss()
                         },
                     contentAlignment = Alignment.Center
-                ) { Text(label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (danger) extra.red else MaterialTheme.colorScheme.onSurface) }
+                ) { Text(label, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, color = if (danger) extra.red else MaterialTheme.colorScheme.onSurface) }
             }
         }
     }
