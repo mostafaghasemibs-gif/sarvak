@@ -932,10 +932,7 @@ fun NoteEditorScreen(
                                             .padding(top = 3.dp, start = 22.dp, end = 18.dp)
                                             .size(22.dp)
                                             .clip(CircleShape)
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null
-                                            ) {
+                                            .clickable {
                                                 pushUndoSnapshot(blocks)
                                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 val list = blocks.toMutableList()
@@ -1240,10 +1237,7 @@ fun NoteEditorScreen(
                                 .shadow(8.dp, CircleShape, spotColor = accentYellow.copy(alpha = 0.42f), ambientColor = accentYellow.copy(alpha = 0.20f))
                                 .clip(CircleShape)
                                 .background(accentYellow)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
+                                .clickable {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSave(buildCurrentEntry())
                                     focusManager.clearFocus()
@@ -1575,10 +1569,7 @@ private fun SlidingStyleSegmentedBar(
                         .weight(1f)
                         .height(32.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onSelect(bType) },
+                        .clickable { onSelect(bType) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

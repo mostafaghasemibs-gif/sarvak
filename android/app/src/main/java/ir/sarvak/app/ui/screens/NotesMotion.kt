@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -23,8 +25,10 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 
 /** صفحه‌ی تازه از راست می‌آید و صفحه‌ی زیرین کمی به چپ می‌رود؛ برگشت برعکس. */
-internal fun notesPush(back: Boolean): ContentTransform {
-    val travel = spring(dampingRatio = 1f, stiffness = 500f, visibilityThreshold = IntOffset(1, 1))
+internal fun notesPush(back: Boolean, followingFinger: Boolean = false): ContentTransform {
+    // زیر انگشت، حرکت باید یکنواخت باشد تا صفحه دقیقاً همراه آن برود
+    val travel: FiniteAnimationSpec<IntOffset> = if (followingFinger) tween(300, easing = LinearEasing)
+        else spring(dampingRatio = 1f, stiffness = 500f, visibilityThreshold = IntOffset(1, 1))
     val enter = slideInHorizontally(travel) { if (back) -it * 3 / 10 else it }
     val leave = slideOutHorizontally(travel) { if (back) it else -it * 3 / 10 }
     return (enter togetherWith leave).apply { targetContentZIndex = if (back) -1f else 1f }

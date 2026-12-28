@@ -1,5 +1,9 @@
 package ir.sarvak.app.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.lazy.LazyRow
+import ir.sarvak.app.ui.components.PushPages
 import ir.sarvak.app.ui.components.imePaddingUnderCards
 import androidx.compose.material.icons.outlined.LockOpen
 import ir.sarvak.app.data.model.ContactEntity
@@ -8,7 +12,6 @@ import ir.sarvak.app.ui.components.HubTitle
 import ir.sarvak.app.ui.components.HubDivider
 import ir.sarvak.app.ui.components.HubCard
 import ir.sarvak.app.ui.components.HubQuietHeader
-import ir.sarvak.app.ui.components.HubRecentRow
 import ir.sarvak.app.ui.components.HubActionRow
 import ir.sarvak.app.ui.components.HubRow
 import ir.sarvak.app.ui.components.rowPressColor
@@ -254,13 +257,6 @@ fun ContactsScreen(
     val imeOpen = WindowInsets.ime.getBottom(density) > 0
     val hubListState = remember(savedScrollStates) { savedScrollStates.getOrPut("__hub__") { LazyListState() } }
 
-    if (activePage != null) {
-        BackHandler(enabled = navigationEnabled && !selecting) {
-            activePage = null
-            pageQuery = ""
-        }
-    }
-
     fun endSelecting() { selecting = false; picked = emptySet() }
     fun startSelecting(first: String? = null) {
         if (activePage == null) { pageQuery = ""; activePage = ContactSubPage.All }
@@ -377,11 +373,13 @@ fun ContactsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
-        AnimatedContent(
-            modifier = Modifier.clipToBounds(),
-            targetState = activePage,
-            transitionSpec = { notesPush(back = targetState == null) },
-            label = "contactsSubNav"
+        PushPages(
+            target = activePage, parent = null,
+            canGoBack = navigationEnabled && activePage != null && !selecting,
+            onBack = { activePage = null; pageQuery = "" },
+            label = "contactsSubNav",
+            spec = { following -> notesPush(back = targetState == null, followingFinger = following) },
+            modifier = Modifier.clipToBounds()
         ) { currentPage ->
             if (currentPage == null) {
                 // ===============================================================
@@ -484,7 +482,7 @@ fun ContactsScreen(
                         ) {
                             // تیتر بزرگ و تمیز سروک
                             item(key = "large_title") {
-                                HubTitle("Kin", if (isCloudConnected) "متصل به فضای ابری" else "${PersianDate.toPersianDigits(summaries.size.toString())} نفر", Modifier.collapseTitle(hubListState))
+                                HubTitle("Kin", if (isCloudConnected) "متصل به فضای ابری" else null, Modifier.collapseTitle(hubListState))
                             }
 
                             if (hubQuery.isNotBlank()) {
@@ -530,8 +528,21 @@ fun ContactsScreen(
                                     }
                                     Spacer(Modifier.height(10.dp))
                                 }
+                                // آخرین کسانی که با آن‌ها کاری ثبت، تماس یا پیامکی بوده: ردیف عکس‌ها، مثل سنجاق‌شده‌های پیام اپل
+                                if (recents.isNotEmpty()) item(key = "recent_strip") {
+                                    RecentPeople(recents.map { it.first }, onOpenContact) { peekContact = it }
+                                }
+                                // «همه» عدد ندارد؛ شمارش ته همان فهرست است
+                                item(key = "all_people") {
+                                    HubCard {
+                                        HubRow(icon = NotesGlyphs.People, label = "همه اشخاص", count = null, onClick = {
+                                            if (!editingCategories) { pageQuery = ""; activePage = ContactSubPage.All }
+                                        })
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                }
                                 item(key = "folders_hdr") {
-                                    HubSectionHeader("همه دسته‌ها", foldersCollapsed) { foldersCollapsed = !foldersCollapsed }
+                                    HubSectionHeader("دسته‌ها", foldersCollapsed) { foldersCollapsed = !foldersCollapsed }
                                 }
 
                                 // کارت گروه اول: پوشه‌های دستهین (یکدست سفید، بدون شلوغی!)
@@ -542,11 +553,13 @@ fun ContactsScreen(
                                         exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 360f)) + fadeOut(tween(110))
                                     ) {
                                         HubCard {
-                                            folderItems.forEachIndexed { idx, item ->
+                                            // پرعضوترها بالا
+                                            val ranked = folderItems.filter { it.page != null }.sortedByDescending { it.count }
+                                            ranked.forEachIndexed { idx, item ->
                                                 HubRow(
                                                     icon = NotesGlyphs.Folder,
                                                     label = item.title,
-                                                    count = item.count,
+                                                    count = item.count.takeIf { it > 0 },
                                                     actions = item.customKey?.takeIf { editingCategories }?.let { key ->
                                                         {
                                                             Icon(NotesGlyphs.Compose, contentDescription = "ویرایش", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(48.dp).clickable { openEditCategory(key, item.title) }.padding(14.dp))
@@ -563,7 +576,7 @@ fun ContactsScreen(
                                                         }
                                                     }
                                                 )
-                                                if (idx < folderItems.lastIndex) {
+                                                if (idx < ranked.lastIndex) {
                                                     HubDivider()
                                                 }
                                             }
@@ -572,21 +585,6 @@ fun ContactsScreen(
                                     Spacer(Modifier.height(18.dp))
                                 }
 
-                                // دسترسی سریع به آخرین کسانی که با آن‌ها کاری ثبت، تماس یا پیامکی بوده
-                                if (recents.isNotEmpty()) {
-                                    item(key = "recent_hdr") { HubQuietHeader("آخرین ارتباط‌ها") }
-                                    items(recents.size, key = { "rc_${recents[it].first.contact.uuid}" }, contentType = { "contact_row" }) { idx ->
-                                        LazyGroupedContactRow(
-                                            recents[idx].first, customCategories, idx == 0, idx == recents.lastIndex,
-                                            onOpenContact, onTogglePinContact, onDeleteContact,
-                                            onLongClickContact = { peekContact = it },
-                                            swipeGroup = hubSwipe,
-                                            modifier = Modifier.animateItem(),
-                                            recentAt = recents[idx].second
-                                        )
-                                    }
-                                    item(key = "recent_gap") { Spacer(Modifier.height(18.dp)) }
-                                }
                             }
                         }
 
@@ -713,7 +711,7 @@ fun ContactsScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Text(
+                        if (selecting || currentPage != ContactSubPage.All) Text(
                             text = if (selecting) "روی هر نفر بزنید تا انتخاب شود" else "${PersianDate.toPersianDigits(pageFiltered.size.toString())} ${currentPage.subtitleSuffix}",
                             fontFamily = Vazirmatn,
                             fontSize = 16.sp, lineHeight = 21.sp,
@@ -782,6 +780,13 @@ fun ContactsScreen(
                                     modifier = Modifier.animateItem()
                                 )
                             }
+                        }
+                        // شمارش همه، مثل مخاطبین اپل، ته فهرست
+                        if (currentPage == ContactSubPage.All && pageFiltered.isNotEmpty()) item(key = "page_count") {
+                            Text(
+                                "${PersianDate.toPersianDigits(pageFiltered.size.toString())} شخص", fontSize = 15.sp, color = extra.mutedText,
+                                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                            )
                         }
                     }
                 }
@@ -1125,6 +1130,31 @@ private val MEDIA_FILENAME_REGEX =
     Regex("^[A-Za-z0-9_.\\-]{8,}\\.(jpg|jpeg|png|webp|gif|m4a|mp3|ogg|wav|pdf)$", RegexOption.IGNORE_CASE)
 
 @OptIn(ExperimentalMaterial3Api::class)
+/** عکس‌های گرد آخرین ارتباط‌ها؛ لمس صفحه‌ی فرد و نگه داشتن گزینه‌هایش را باز می‌کند. */
+@Composable
+private fun RecentPeople(people: List<ContactSummary>, onOpen: (String) -> Unit, onHold: (ContactSummary) -> Unit) {
+    LazyRow(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).semantics { contentDescription = "آخرین ارتباط‌ها" },
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        items(people.size, key = { "rc_${people[it].contact.uuid}" }) { i ->
+            val person = people[i]
+            Column(
+                Modifier.width(76.dp).clip(RoundedCornerShape(18.dp))
+                    .iosPressScale(pressedScale = 0.93f, onLongClick = { onHold(person) }) { onOpen(person.contact.uuid) }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                ContactAvatar(name = person.contact.name, colorIndex = person.contact.avatarColor, size = 60.dp, photoUri = person.contact.avatarUri)
+                Text(
+                    person.contact.name, fontSize = 12.5.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 6.dp).fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun LazyGroupedContactRow(
     summary: ContactSummary,
@@ -1137,7 +1167,6 @@ private fun LazyGroupedContactRow(
     onLongClickContact: ((ContactSummary) -> Unit)? = null,
     swipeGroup: SwipeGroup,
     modifier: Modifier = Modifier,
-    recentAt: Long? = null,
     picked: Boolean? = null,
     onPick: (String) -> Unit = {}
 ) {
@@ -1156,13 +1185,6 @@ private fun LazyGroupedContactRow(
         leading = SwipeAction(if (summary.contact.isPinned) "لغو سنجاق" else "سنجاق", Icons.Rounded.PushPin, extra.mediaOrange) { onTogglePin(currentUuid) }.takeIf { picked == null },
         trailing = SwipeAction("حذف", Icons.Rounded.Delete, extra.red) { onDeleteContact(currentUuid) }.takeIf { picked == null }
     ) {
-        if (recentAt != null) {
-            HubRecentRow(summary.contact.name, PersianDate.formatShortDate(recentAt), { onLongClickContact?.invoke(summary) }, { onOpenContact(currentUuid) }) {
-                ContactAvatar(name = summary.contact.name, colorIndex = summary.contact.avatarColor, size = 26.dp, photoUri = summary.contact.avatarUri)
-            }
-            if (!isLast) HorizontalDivider(thickness = 0.5.dp, color = extra.hairline, modifier = Modifier.align(Alignment.BottomCenter).padding(start = 52.dp))
-            return@SwipeRow
-        }
         AppleContactListRow(
             summary = summary,
             customCategories = customCategories,

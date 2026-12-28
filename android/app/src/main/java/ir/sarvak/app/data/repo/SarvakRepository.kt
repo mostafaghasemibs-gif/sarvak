@@ -1,5 +1,6 @@
 package ir.sarvak.app.data.repo
 
+import ir.sarvak.app.util.ActionLane
 import ir.sarvak.app.util.PersianDate
 import android.content.Context
 import android.net.Uri
@@ -320,6 +321,12 @@ class SarvakRepository(private val context: Context) {
             }
             sql.setTransactionSuccessful()
         } finally { sql.endTransaction() }
+    }
+
+    /** فقط دسته‌ی اقدام عوض می‌شود؛ خود نوشته دست نمی‌خورد. */
+    suspend fun setActionLane(uuid: String, lane: ActionLane) = withContext(Dispatchers.IO) {
+        val e = db.getEntryByUuid(uuid) ?: return@withContext
+        db.upsertEntry(e.copy(tagsCsv = ActionLanes.put(e.tagsCsv, lane), updatedAt = System.currentTimeMillis(), needsSync = true), markNeedsSync = true)
     }
 
     suspend fun setEntriesPinned(uuids: Collection<String>, pinned: Boolean) = withContext(Dispatchers.IO) {

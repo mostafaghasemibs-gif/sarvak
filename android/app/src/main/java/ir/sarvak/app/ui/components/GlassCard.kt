@@ -266,11 +266,12 @@ fun CardField(
 @Composable
 fun CardSegments(labels: List<String>, chosen: Int, onPick: (Int) -> Unit) {
     val extra = LocalSarvakColors.current
+    val haptics = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(extra.mutedText.copy(alpha = 0.10f)).padding(3.dp)) {
         labels.forEachIndexed { i, label ->
             val on = i == chosen
             Box(
-                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(999.dp)).background(if (on) extra.noteSoft else Color.Transparent).semantics { selected = on }.clickable { if (!on) onPick(i) },
+                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(999.dp)).background(if (on) extra.noteSoft else Color.Transparent).semantics { selected = on }.clickable { if (!on) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPick(i) } },
                 contentAlignment = Alignment.Center
             ) { Text(label, fontSize = 15.sp, maxLines = 1, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) extra.noteText else MaterialTheme.colorScheme.onSurface) }
         }
@@ -364,12 +365,13 @@ fun RowScope.CardTool(icon: ImageVector, label: String, value: String? = null, o
 @Composable
 fun CardPills(labels: List<String>, chosen: Int, onPick: (Int) -> Unit) {
     val extra = LocalSarvakColors.current
+    val haptics = LocalHapticFeedback.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, label ->
             val on = i == chosen
             Box(
                 Modifier.height(44.dp).clip(RoundedCornerShape(999.dp)).background(if (on) extra.noteSoft else extra.mutedText.copy(alpha = 0.10f))
-                    .semantics { selected = on }.clickable { onPick(i) }.padding(horizontal = 16.dp),
+                    .semantics { selected = on }.clickable { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPick(i) }.padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) { Text(label, fontSize = 15.sp, maxLines = 1, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) extra.noteText else MaterialTheme.colorScheme.onSurface) }
         }

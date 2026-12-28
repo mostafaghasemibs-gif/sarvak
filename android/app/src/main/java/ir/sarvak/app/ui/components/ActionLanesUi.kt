@@ -1,7 +1,12 @@
 package ir.sarvak.app.ui.components
 
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
@@ -16,17 +21,14 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.border
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,7 +44,6 @@ import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,7 +51,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,96 +79,132 @@ import ir.sarvak.app.util.Outcomes
 import ir.sarvak.app.util.hidden
 import ir.sarvak.app.util.PersianDate
 
-private const val MAX_SHOWN = 4
-
 private fun iconOf(lane: ActionLane) = when (lane) {
     ActionLane.QUICK -> Icons.Rounded.Bolt
     ActionLane.MINE -> Icons.Rounded.Person
     ActionLane.GIVEN -> Icons.Rounded.Group
 }
 
-/** سه ستون اقدامات؛ هم‌شکل ستون‌های جلسه. */
-@Composable
-fun ActionColumns(
-    columns: Map<ActionLane, List<OverviewEntryItem>>,
+private fun tintOf(lane: ActionLane) = when (lane) {
+    ActionLane.QUICK -> Color(0xFFFF9500)
+    ActionLane.MINE -> Color(0xFF007AFF)
+    ActionLane.GIVEN -> Color(0xFFAF52DE)
+}
+
+private val SECTION_CORNER = 26.dp
+
+/**
+ * سه دسته‌ی اقدامات زیر هم، مثل Reminders اپل. هر کار یک ردیف تمام‌عرض است تا متنش بریده نشود.
+ * کشیدن به راست «انجام شد» و به چپ «دسته» است؛ نگه داشتن، ثبت نتیجه.
+ */
+fun LazyListScope.actionSections(
+    lanes: Map<ActionLane, List<OverviewEntryItem>>,
     now: Long,
+    closed: List<String>,
+    swipeGroup: SwipeGroup,
     title: (EntryEntity) -> String,
+    onToggle: (ActionLane) -> Unit,
     onOpen: (OverviewEntryItem) -> Unit,
     onOutcome: (OverviewEntryItem) -> Unit,
+    onDone: (OverviewEntryItem) -> Unit,
+    onMove: (OverviewEntryItem) -> Unit,
     onAdd: (ActionLane) -> Unit
 ) {
-    val extra = LocalSarvakColors.current
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val scale = LocalDensity.current.fontScale
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // با متن درشت، سه ستون کنار هم کلمه‌ها را از وسط می‌شکند
-        val stacked = maxWidth / scale < 285.dp
-        val card: @Composable (ActionLane, List<OverviewEntryItem>, Modifier) -> Unit = { lane, items, modifier ->
-            Surface(color = extra.cardBg, shape = RoundedCornerShape(22.dp), modifier = modifier) {
-                Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.padding(top = 6.dp).size(36.dp).clip(CircleShape).background(extra.noteSoft), contentAlignment = Alignment.Center) {
-                        Icon(iconOf(lane), contentDescription = null, tint = extra.noteText, modifier = Modifier.size(21.dp))
-                    }
-                    Text(lane.label, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
-                    Text(lane.hint, fontSize = 12.5.sp, lineHeight = 19.sp, maxLines = 1, color = extra.mutedText, modifier = Modifier.padding(bottom = 8.dp))
-                    if (items.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        items.take(if (expanded) Int.MAX_VALUE else MAX_SHOWN).forEach { ActionChip(it, now, title(it.entry), onOpen, onOutcome) }
-                        val more = items.size - MAX_SHOWN
-                        if (more > 0) Text(
-                            if (expanded) "کمتر" else "${PersianDate.toPersianDigits(more.toString())} کار دیگر", fontSize = 13.sp, lineHeight = 20.sp, maxLines = 1,
-                            textAlign = TextAlign.Center, fontWeight = FontWeight.Medium, color = extra.noteText,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).iosPressClickable { expanded = !expanded }.padding(vertical = 8.dp)
-                        )
-                    }
-                    Spacer(if (stacked) Modifier.height(5.dp) else Modifier.weight(1f).heightIn(min = 5.dp))
-                    Box(
-                        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).iosPressClickable { onAdd(lane) }
-                            .semantics { contentDescription = "اقدام در ${lane.label}" },
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Rounded.Add, contentDescription = null, tint = extra.noteText, modifier = Modifier.size(24.dp)) }
-                }
+    lanes.forEach { (lane, items) ->
+        val open = lane.name !in closed
+        item(key = "lane_${lane.name}") { LaneHeader(lane, items.size, open, Modifier.animateItem()) { onToggle(lane) } }
+        if (open) {
+            items(items.size, key = { "a_${items[it].entry.uuid}" }, contentType = { "action" }) { i ->
+                ActionRow(items[i], now, i == 0, swipeGroup, title(items[i].entry), Modifier.animateItem(), onOpen, onOutcome, onDone, onMove)
             }
+            item(key = "add_${lane.name}") { AddRow(lane, items.isEmpty(), Modifier.animateItem()) { onAdd(lane) } }
         }
-        val move = Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = 0.85f, stiffness = 380f))
-        if (stacked) Column(move, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            columns.forEach { (lane, items) -> card(lane, items, Modifier.fillMaxWidth()) }
-        } else Row(move.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            columns.forEach { (lane, items) -> card(lane, items, Modifier.weight(1f).fillMaxHeight()) }
+        item(key = "gap_${lane.name}") { Spacer(Modifier.height(10.dp).animateItem()) }
+    }
+}
+
+@Composable
+private fun LaneHeader(lane: ActionLane, count: Int, open: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+    val extra = LocalSarvakColors.current
+    val turn by animateFloatAsState(if (open) 0f else 90f, spring(dampingRatio = 1f, stiffness = 500f), label = "laneChevron")
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Row(
+            modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onToggle)
+                .semantics { contentDescription = "دسته‌ی ${lane.label}" }.padding(horizontal = 6.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(Modifier.size(30.dp).clip(CircleShape).background(tintOf(lane)), contentAlignment = Alignment.Center) {
+                Icon(iconOf(lane), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+            Text(lane.label, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+            Text(if (count > 0) PersianDate.toPersianDigits(count.toString()) else "", fontSize = 17.sp, maxLines = 1, color = extra.mutedText, modifier = Modifier.weight(1f))
+            Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = extra.mutedText, modifier = Modifier.size(22.dp).rotate(turn))
         }
     }
 }
 
 @Composable
-private fun ActionChip(item: OverviewEntryItem, now: Long, title: String, onOpen: (OverviewEntryItem) -> Unit, onOutcome: (OverviewEntryItem) -> Unit) {
+private fun ActionRow(
+    item: OverviewEntryItem, now: Long, first: Boolean, swipeGroup: SwipeGroup, title: String, modifier: Modifier,
+    onOpen: (OverviewEntryItem) -> Unit, onOutcome: (OverviewEntryItem) -> Unit, onDone: (OverviewEntryItem) -> Unit, onMove: (OverviewEntryItem) -> Unit
+) {
     val extra = LocalSarvakColors.current
-    val due = FollowUps.dueOf(item.entry)
+    val e = item.entry
+    val current by rememberUpdatedState(item)
+    val due = FollowUps.dueOf(e)
     val late = due != null && due < now
-    val ticked = Landing.ticked == item.entry.uuid
-    Column(
-        Modifier.fillMaxWidth().landing(item.entry.uuid).clip(RoundedCornerShape(14.dp))
-            .iosPressClickable(baseColor = if (late) extra.red.copy(alpha = 0.12f) else extra.groupedBg, onLongClick = { onOutcome(item) }, onClick = { onOpen(item) })
-            .padding(horizontal = 9.dp, vertical = 7.dp)
+    SwipeRow(
+        key = e.uuid, group = swipeGroup,
+        modifier = modifier.fillMaxWidth().landing(e.uuid),
+        shape = if (first) RoundedCornerShape(topStart = SECTION_CORNER, topEnd = SECTION_CORNER) else RoundedCornerShape(0.dp),
+        cardColor = extra.cardBg,
+        leading = SwipeAction("انجام شد", Icons.Rounded.Check, extra.feedback) { onDone(current) },
+        trailing = SwipeAction("دسته", Icons.Rounded.SwapVert, Color(0xFF8E8E93)) { onMove(current) }
     ) {
-        // متن فارسی در ستون باریک باید از راست شروع شود و حرف اولش بریده نشود
+        // متن فارسی از راست شروع می‌شود و دایره سمت راستش است
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Text(title, fontSize = 13.5.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Clip, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                Modifier.fillMaxWidth().iosPressClickable(pressColor = rowPressColor(), onLongClick = { onOutcome(current) }) { onOpen(current) }
+                    .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)
+            ) {
                 Box(
-                    Modifier.size(36.dp).clip(CircleShape).clickable { onOutcome(item) }.semantics { contentDescription = "ثبت نتیجه" },
+                    Modifier.size(40.dp).clip(CircleShape).clickable { onOutcome(current) }.semantics { contentDescription = "ثبت نتیجه" },
                     contentAlignment = Alignment.Center
                 ) {
-                    if (ticked) TickCircleOnce(22.dp) else TickCircle(false, 22.dp, closed = Outcomes.isUnfinished(item.entry))
+                    if (Landing.ticked == e.uuid) TickCircleOnce(24.dp) else TickCircle(false, 24.dp, closed = Outcomes.isUnfinished(e))
                 }
-                val tone = if (late) extra.red else extra.mutedText
-                val weight = if (late) FontWeight.SemiBold else FontWeight.Normal
-                Column {
-                    Text(due?.let { PersianDate.formatShortDate(it) } ?: "بدون موعد", fontSize = 12.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Clip, fontWeight = weight, color = tone)
-                    if (due != null) Text(PersianDate.formatTime(due), fontSize = 12.sp, lineHeight = 17.sp, maxLines = 1, fontWeight = weight, color = tone)
+                Column(Modifier.weight(1f).padding(start = 8.dp, top = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(title, fontSize = 16.5.sp, lineHeight = 25.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth())
+                    val sofar = Outcomes.label(e)
+                    if (sofar.isNotEmpty() && !e.hidden) Text(sofar, fontSize = 13.5.sp, lineHeight = 20.sp, maxLines = 1, textAlign = TextAlign.Start, color = extra.noteText)
+                    if (due != null || item.contactName.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (due != null) Text(
+                            "${PersianDate.formatShortDate(due)} · ${PersianDate.formatTime(due)}", fontSize = 13.5.sp, lineHeight = 20.sp, maxLines = 1,
+                            fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal, color = if (late) extra.red else extra.mutedText
+                        )
+                        if (item.contactName.isNotBlank()) Text(item.contactName, fontSize = 13.5.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
+                    }
                 }
             }
-            val sofar = Outcomes.label(item.entry)
-            if (sofar.isNotEmpty() && !item.entry.hidden) Text(sofar, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Clip, textAlign = TextAlign.Start, color = extra.noteText, modifier = Modifier.fillMaxWidth())
-            if (item.contactName.isNotBlank()) Text(item.contactName, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Clip, textAlign = TextAlign.Start, color = extra.mutedText, modifier = Modifier.fillMaxWidth())
+        }
+        HorizontalDivider(thickness = 0.75.dp, color = extra.hairline, modifier = Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 56.dp))
+    }
+}
+
+@Composable
+private fun AddRow(lane: ActionLane, alone: Boolean, modifier: Modifier, onAdd: () -> Unit) {
+    val extra = LocalSarvakColors.current
+    val top = if (alone) SECTION_CORNER else 0.dp
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Row(
+            modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = SECTION_CORNER, bottomEnd = SECTION_CORNER))
+                .iosPressClickable(baseColor = extra.cardBg, pressColor = rowPressColor(), onClick = onAdd)
+                .semantics { contentDescription = "اقدام در ${lane.label}" }.padding(start = 8.dp, end = 16.dp).height(52.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, contentDescription = null, tint = extra.noteText, modifier = Modifier.size(24.dp)) }
+            Text("اقدام تازه", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = extra.noteText, maxLines = 1)
         }
     }
 }
@@ -228,7 +264,7 @@ fun ActionCard(
     }) {
         when (step) {
             ActionStep.MAIN -> {
-                CardHeader(iconOf(plan.lane), ActionLanes.title(plan.lane, plan.contact?.name), "ستون") { go(ActionStep.LANE) }
+                CardHeader(iconOf(plan.lane), ActionLanes.title(plan.lane, plan.contact?.name), "دسته") { go(ActionStep.LANE) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (onDone != null) Box(Modifier.size(40.dp).clip(CircleShape).clickable { onDone(result()) }.semantics { contentDescription = "ثبت نتیجه" }, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(25.dp).border(1.5.dp, Color(0xFFB4B4BA), CircleShape))
@@ -244,7 +280,7 @@ fun ActionCard(
             ActionStep.DUE -> DueStep(plan.due, "کی یادآوری شود؟") { set(plan.copy(due = it)) }
             ActionStep.PERSON -> PersonStep(people, plan.contact, if (plan.lane == ActionLane.GIVEN) "به چه کسی سپرده‌اید؟" else "با چه کسی؟") { set(plan.copy(contact = it)) }
             ActionStep.LANE -> {
-                CardQuestion("در کدام ستون؟")
+                CardQuestion("در کدام دسته؟")
                 CardPills(ActionLane.entries.map { it.label }, plan.lane.ordinal) { set(plan.copy(lane = ActionLane.entries[it])) }
             }
             ActionStep.PRIORITY -> {

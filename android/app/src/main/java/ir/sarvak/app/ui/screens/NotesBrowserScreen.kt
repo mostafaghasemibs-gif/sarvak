@@ -1,5 +1,6 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.components.PushPages
 import ir.sarvak.app.ui.components.imePaddingUnderCards
 import ir.sarvak.app.ui.components.PickCard
 import ir.sarvak.app.ui.components.NameCard
@@ -362,11 +363,13 @@ fun NotesBrowserScreen(
             modifier = Modifier
                 .fillMaxSize()
         ) {
-            AnimatedContent(
-                modifier = Modifier.clipToBounds(),
-                targetState = showFoldersHub,
-                transitionSpec = { notesPush(back = targetState) },
-                label = "notesHubToggle"
+            PushPages(
+                target = showFoldersHub, parent = true,
+                canGoBack = navigationEnabled && !showFoldersHub && !showMoreMenu && peekNote == null && !selectMode && !searching,
+                onBack = { query = ""; showFoldersHub = true },
+                label = "notesHubToggle",
+                spec = { following -> notesPush(back = targetState, followingFinger = following) },
+                modifier = Modifier.clipToBounds()
             ) { inHub ->
                 if (inHub) {
                     FoldersHubContent(
@@ -1018,29 +1021,16 @@ fun NotesBrowserScreen(
         )
     }
 
-    if (confirmBatchDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmBatchDelete = false },
-            title = { Text("حذف یادداشت‌ها") },
-            text = { Text("${PersianDate.toPersianDigits(selectedUuids.size.toString())} یادداشت به حذف‌شده‌های اخیر منتقل می‌شود.") },
-            confirmButton = {
-                TextButton(enabled = selectedUuids.isNotEmpty(), onClick = {
-                    onBatchDelete(selectedUuids)
-                    confirmBatchDelete = false
-                    finishSelection()
-                }) { Text("حذف", color = extra.red) }
-            },
-            dismissButton = { TextButton(onClick = { confirmBatchDelete = false }) { Text("انصراف") } }
-        )
-    }
+    if (confirmBatchDelete) ConfirmDeleteDialog(
+        "حذف یادداشت‌ها", "${PersianDate.toPersianDigits(selectedUuids.size.toString())} یادداشت به حذف‌شده‌های اخیر منتقل می‌شود.",
+        onConfirm = { if (selectedUuids.isNotEmpty()) onBatchDelete(selectedUuids); confirmBatchDelete = false; finishSelection() },
+        onDismiss = { confirmBatchDelete = false }
+    )
 
     deletingFolder?.let { folder ->
-        AlertDialog(
-            onDismissRequest = { deletingFolder = null },
-            title = { Text("حذف پوشه") },
-            text = { Text("پوشهٔ «${folder.name}» حذف می‌شود. یادداشت‌های آن در همه یادداشت‌ها باقی می‌مانند.") },
-            confirmButton = { TextButton(onClick = { onDeleteFolder(folder.uuid); deletingFolder = null }) { Text("حذف", color = extra.red) } },
-            dismissButton = { TextButton(onClick = { deletingFolder = null }) { Text("انصراف") } }
+        ConfirmDeleteDialog(
+            "حذف پوشه", "پوشهٔ «${folder.name}» حذف می‌شود. یادداشت‌های آن در همه یادداشت‌ها باقی می‌مانند.",
+            onConfirm = { onDeleteFolder(folder.uuid); deletingFolder = null }, onDismiss = { deletingFolder = null }
         )
     }
 
@@ -1158,13 +1148,19 @@ private fun FoldersHubContent(
         }
 
         item {
-            HubTitle("پوشه‌ها", "${PersianDate.toPersianDigits(notes.size.toString())} یادداشت", Modifier.collapseTitle(folderListState, index = 1))
+            HubTitle("پوشه‌ها", null, Modifier.collapseTitle(folderListState, index = 1))
+        }
+
+        // «همه» عدد ندارد و جدا از پوشه‌هاست
+        item {
+            HubCard { HubRow(icon = NotesGlyphs.Note, label = "همه یادداشت‌ها", count = null, onClick = { onSelectSmart(SmartCategory.ALL) }) }
+            Spacer(Modifier.height(8.dp))
         }
 
         // بخش باز/بسته‌شونده همه پوشه‌ها (دقیقاً مطابق Apple Notes Folders و صفحه مخاطبان)
         item {
             HubSectionHeader(
-                title = "همه پوشه‌ها",
+                title = "پوشه‌ها",
                 collapsed = collapsedFolders,
                 onToggle = onToggleFoldersCollapse
             )
@@ -1176,20 +1172,16 @@ private fun FoldersHubContent(
                 exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 360f)) + fadeOut(tween(120))
             ) {
                 HubCard {
-                    HubRow(
-                        icon = NotesGlyphs.Folder,
-                        label = "همه یادداشت‌ها",
-                        count = notes.size,
-                        onClick = { onSelectSmart(SmartCategory.ALL) }
-                    )
-                    if (folders.isNotEmpty()) HubDivider()
-                    folders.forEachIndexed { idx, f ->
-                        val cnt = notes.count { it.entry.folderUuid == f.uuid }
+                    // پرعضوترها بالا
+                    val counts = notes.groupingBy { it.entry.folderUuid }.eachCount()
+                    val ranked = folders.sortedByDescending { counts[it.uuid] ?: 0 }
+                    ranked.forEachIndexed { idx, f ->
+                        val cnt = counts[f.uuid] ?: 0
                         val isCustom = !f.uuid.startsWith("folder-")
                         HubRow(
                             icon = NotesGlyphs.Folder,
                             label = f.name,
-                            count = cnt,
+                            count = cnt.takeIf { it > 0 },
                             onLongClick = { onRenameFolderClick(f) },
                             actions = if (!editingFolders) null else ({
                                 Icon(NotesGlyphs.Compose, contentDescription = "تغییر نام", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(48.dp).clickable { onRenameFolderClick(f) }.padding(14.dp))
@@ -1197,7 +1189,7 @@ private fun FoldersHubContent(
                             }),
                             onClick = { if (editingFolders) onRenameFolderClick(f) else onSelectFolder(f.uuid) }
                         )
-                        if (idx < folders.lastIndex) HubDivider()
+                        if (idx < ranked.lastIndex) HubDivider()
                     }
                     listOf(
                         SmartCategory.MEDIA to notes.count { it.entry.mediaType == "image" || it.entry.mediaType == "audio" },
@@ -1205,7 +1197,7 @@ private fun FoldersHubContent(
                         SmartCategory.TRASH to deletedCount
                     ).filter { (cat, count) -> count > 0 || cat == SmartCategory.TRASH }.forEach { (cat, count) ->
                         HubDivider()
-                        HubRow(cat.icon, cat.label, count) { onSelectSmart(cat) }
+                        HubRow(cat.icon, cat.label, count.takeIf { it > 0 }) { onSelectSmart(cat) }
                     }
                 }
             }

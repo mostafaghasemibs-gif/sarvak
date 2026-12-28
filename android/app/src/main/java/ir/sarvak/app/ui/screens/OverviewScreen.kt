@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.components.PickCard
+import ir.sarvak.app.ui.components.PushPages
 import ir.sarvak.app.ui.components.OutcomeCard
 import ir.sarvak.app.ui.components.rowPressColor
 import ir.sarvak.app.ui.components.rememberSwipeGroup
@@ -20,7 +22,7 @@ import ir.sarvak.app.ui.components.MeetingDays
 import ir.sarvak.app.ui.components.MoneyPanel
 import ir.sarvak.app.ui.components.MoneyUi
 import ir.sarvak.app.ui.components.SumRow
-import ir.sarvak.app.ui.components.ActionColumns
+import ir.sarvak.app.ui.components.actionSections
 import ir.sarvak.app.ui.components.ActionForm
 import ir.sarvak.app.util.ActionLane
 import ir.sarvak.app.util.ActionLanes
@@ -133,17 +135,18 @@ fun OverviewScreen(
     onReopen: (EntryEntity) -> Unit,
     onAddMeeting: (dayStart: Long?) -> Unit = {},
     onEditAction: (ActionForm) -> Unit = {},
+    onMoveLane: (String, ActionLane) -> Unit = { _, _ -> },
     navigationEnabled: Boolean = true
 ) {
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf<OverviewEntryItem?>(null) }
-    BackHandler(enabled = navigationEnabled && page != null) { page = null }
 
-    AnimatedContent(
-        targetState = page,
-        modifier = Modifier.clipToBounds(),
-        transitionSpec = { notesPush(back = targetState == null) },
-        label = "followNav"
+    PushPages(
+        target = page, parent = null,
+        canGoBack = navigationEnabled && page != null, onBack = { page = null },
+        label = "followNav",
+        spec = { following -> notesPush(back = targetState == null, followingFinger = following) },
+        modifier = Modifier.clipToBounds()
     ) { current ->
         if (current == null) FollowHub(items, underPageDim(), onOpen, { if (!it.entry.isDone) target = it }) { page = it }
         else FollowList(
@@ -154,7 +157,8 @@ fun OverviewScreen(
             onCircle = { if (it.entry.isDone) onReopen(it.entry) else target = it },
             onDone = { onOutcome(it.entry, Outcome(OutcomeKind.DONE)) },
             onAddMeeting = onAddMeeting,
-            onEditAction = onEditAction
+            onEditAction = onEditAction,
+            onMoveLane = onMoveLane
         )
     }
 
@@ -200,7 +204,12 @@ private fun FollowHub(
             val n = due.getValue(FollowFilter.ALL)
             HubTitle("پیگیری‌ها", if (n == 0) "موعد رسیده‌ای نیست" else "${PersianDate.toPersianDigits(n.toString())} موعد رسیده", Modifier.collapseTitle(state))
         }
-        item(key = "hdr") { HubSectionHeader("همه دسته‌ها", collapsed) { collapsed = !collapsed } }
+        // مثل صفحه‌های اشخاص و یادداشت‌ها: «همه» جدا و بی‌عدد
+        item(key = "all") {
+            HubCard { HubRow(iconOf(FollowFilter.ALL), FollowFilter.ALL.label, null) { onSelect(FollowFilter.ALL.name) } }
+            Spacer(Modifier.height(8.dp))
+        }
+        item(key = "hdr") { HubSectionHeader("دسته‌ها", collapsed) { collapsed = !collapsed } }
         item(key = "folders") {
             AnimatedVisibility(
                 visible = !collapsed,
@@ -208,16 +217,16 @@ private fun FollowHub(
                 exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 360f)) + fadeOut(tween(120))
             ) {
                 HubCard {
-                    FollowFilter.entries.forEachIndexed { i, f ->
+                    FollowFilter.entries.filter { it != FollowFilter.ALL }.forEachIndexed { i, f ->
                         if (i > 0) HubDivider()
-                        HubRow(iconOf(f), f.label, open.getValue(f)) { onSelect(f.name) }
+                        HubRow(iconOf(f), f.label, open.getValue(f).takeIf { it > 0 }) { onSelect(f.name) }
                     }
                 }
             }
             Spacer(Modifier.height(18.dp))
         }
         item(key = "done") {
-            HubCard { HubRow(Icons.Outlined.DoneAll, "انجام‌شده‌ها", doneCount) { onSelect(DONE_PAGE) } }
+            HubCard { HubRow(Icons.Outlined.DoneAll, "انجام‌شده‌ها", doneCount.takeIf { it > 0 }) { onSelect(DONE_PAGE) } }
             Spacer(Modifier.height(18.dp))
         }
         if (recents.isNotEmpty()) item(key = "recent") {
@@ -253,7 +262,8 @@ private fun FollowList(
     onCircle: (OverviewEntryItem) -> Unit,
     onDone: (OverviewEntryItem) -> Unit,
     onAddMeeting: (dayStart: Long?) -> Unit,
-    onEditAction: (ActionForm) -> Unit
+    onEditAction: (ActionForm) -> Unit,
+    onMoveLane: (String, ActionLane) -> Unit
 ) {
     val extra = LocalSarvakColors.current
     val now = System.currentTimeMillis()
@@ -273,6 +283,14 @@ private fun FollowList(
     val money = remember(items) { BalanceCalculator.compute(items.map { it.entry }) }
     val state = rememberLazyListState()
     val swipeGroup = rememberSwipeGroup(state)
+    var closedLanes by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var moving by remember { mutableStateOf<OverviewEntryItem?>(null) }
+    moving?.let { item ->
+        PickCard("به کدام دسته برود؟", ActionLane.entries.map { it.label }, ActionLanes.of(item.entry).ordinal, onDismiss = { moving = null }) {
+            moving = null
+            onMoveLane(item.entry.uuid, ActionLane.entries[it])
+        }
+    }
     val titleHidden by remember(state) {
         derivedStateOf {
             val first = state.layoutInfo.visibleItemsInfo.firstOrNull()
@@ -297,11 +315,13 @@ private fun FollowList(
                 MeetingDays(nearDays, now, onOpen, onOutcome = onCircle, onAdd = { onAddMeeting(it) })
                 Spacer(Modifier.height(16.dp))
             }
-            if (filter == FollowFilter.ACTION) item(key = "lanes") {
-                ActionColumns(lanes, now, ::followTitle, onOpen = open, onOutcome = onCircle, onAdd = { onEditAction(ActionForm(null, it)) })
-                Spacer(Modifier.height(16.dp))
-            }
-            // اقدام‌ها در ستون‌ها دیده می‌شوند؛ فهرست زیرش همان‌ها را دوباره نشان می‌داد
+            if (filter == FollowFilter.ACTION) actionSections(
+                lanes, now, closedLanes, swipeGroup, ::followTitle,
+                onToggle = { closedLanes = if (it.name in closedLanes) closedLanes - it.name else closedLanes + it.name },
+                onOpen = open, onOutcome = onCircle, onDone = onDone, onMove = { moving = it },
+                onAdd = { onEditAction(ActionForm(null, it)) }
+            )
+            // اقدام‌ها در دسته‌ها دیده می‌شوند؛ فهرست زیرش همان‌ها را دوباره نشان می‌داد
             if (filter != FollowFilter.ACTION) groups.forEach { (label, rows) ->
                 if (label.isNotEmpty()) item(key = "h_$label") { Box(Modifier.animateItem()) { HubSectionHeader(label) } }
                 items(rows.size, key = { "f_${rows[it].entry.uuid}" }, contentType = { "follow" }) { i ->
@@ -309,14 +329,13 @@ private fun FollowList(
                 }
                 item(key = "sp_$label") { Spacer(Modifier.height(12.dp).animateItem()) }
             }
-            if (groups.isEmpty() && nearDays.all { it.items.isEmpty() } && filter != FollowFilter.MONEY) item(key = "empty") {
+            if (groups.isEmpty() && nearDays.all { it.items.isEmpty() } && filter != FollowFilter.MONEY && filter != FollowFilter.ACTION) item(key = "empty") {
                 Text(
                     if (filter == null) "هنوز موردی انجام نشده است."
                     else if (filter == FollowFilter.MEETING) "برای گذاشتن جلسه، + زیر همان روز را بزنید."
-                    else if (filter == FollowFilter.ACTION) "برای نوشتن کار، + زیر ستون را بزنید."
                     else "چیزی برای پیگیری نیست.",
                     color = extra.mutedText, fontSize = 16.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = if (filter == FollowFilter.MEETING || filter == FollowFilter.ACTION) 24.dp else 72.dp, start = 16.dp, end = 16.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = if (filter == FollowFilter.MEETING) 24.dp else 72.dp, start = 16.dp, end = 16.dp)
                 )
             }
         }

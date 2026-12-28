@@ -1200,6 +1200,13 @@ fun SarvakMain(
                                 if (item?.entry?.hidden != true) actionForm = form
                                 else requireUnlockOrRun("گفتگو با ${item.contactName}") { actionForm = form.copy(item = item.copy(entry = item.entry.copy(veiled = false))) }
                             },
+                            onMoveLane = { uuid, lane ->
+                                scope.launch {
+                                    repository.setActionLane(uuid, lane)
+                                    reloadAll()
+                                    if (repository.prefs.autoSync && repository.prefs.isLoggedIn) triggerSync(true)
+                                }
+                            },
                             onOutcome = { entry, out -> recordOutcome(entry, out) },
                             onReopen = { entry ->
                                 scope.launch {

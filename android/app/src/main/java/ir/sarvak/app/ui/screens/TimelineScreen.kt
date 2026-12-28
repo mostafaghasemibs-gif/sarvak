@@ -438,7 +438,7 @@ fun TimelineScreen(
                 NotesBackButton(onClick = { keyboard?.hide(); voicePlayer.stop(); onBack() })
                 Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
                     Column(
-                        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onEditContact),
+                        Modifier.clickable(onClick = onEditContact),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(if (contact.isPinned) Modifier.border(2.dp, extra.note, CircleShape).padding(3.dp) else Modifier) {

@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.theme
 
+import ir.sarvak.app.ui.components.IosIndication
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.Spring
@@ -227,7 +229,8 @@ fun SarvakTheme(
         MaterialTheme(
             colorScheme = if (isDark) DarkScheme else LightScheme,
             typography = SarvakTypography.startingLeft(),
-            content = content
+            // همه‌ی دکمه‌ها به‌جای موج اندروید، مثل iOS زیر انگشت فرو می‌روند
+            content = { CompositionLocalProvider(LocalIndication provides IosIndication, content = content) }
         )
     }
 }
