@@ -183,7 +183,8 @@ private val IosLineHeightStyle = LineHeightStyle(
 )
 
 private val SarvakTypography = Typography(
-    displaySmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Bold, fontSize = TypeSize.largeTitle, lineHeight = TypeLine.largeTitle, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
+    // عنوان صفحه فقط می‌گوید کجاییم؛ آرام می‌ماند تا خود فهرست دیده شود
+    displaySmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = TypeSize.noteTitle, lineHeight = TypeLine.noteTitle, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
     headlineSmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Bold, fontSize = TypeSize.noteTitle, lineHeight = TypeLine.noteTitle, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
     titleLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),
     titleMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.body, lineHeight = TypeLine.body, letterSpacing = 0.sp, platformStyle = IosPlatformStyle, lineHeightStyle = IosLineHeightStyle),

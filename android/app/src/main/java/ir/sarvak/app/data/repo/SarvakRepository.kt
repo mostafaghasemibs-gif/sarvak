@@ -1,5 +1,6 @@
 package ir.sarvak.app.data.repo
 
+import ir.sarvak.app.util.plainError
 import ir.sarvak.app.util.ActionLane
 import ir.sarvak.app.util.PersianDate
 import android.content.Context
@@ -725,7 +726,7 @@ class SarvakRepository(private val context: Context) {
                 uploadedMedia = uploadedMedia
             )
         } catch (e: Exception) {
-            SyncResult(false, e.message ?: "خطا در همگام‌سازی با سرور.")
+            SyncResult(false, plainError(e))
         }
     }
 
@@ -814,7 +815,7 @@ class SarvakRepository(private val context: Context) {
                 uploadedMedia = uploadedMedia
             )
         } catch (e: Exception) {
-            SyncResult(false, e.message ?: "خطا در همگام‌سازی با Supabase.")
+            SyncResult(false, plainError(e))
         }
     }
 

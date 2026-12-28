@@ -8,7 +8,8 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
@@ -42,8 +43,11 @@ class Dictation(private val context: Context) {
     var phase by mutableStateOf(Phase.OFF)
         private set
 
-    /** بلندی صدا از ۰ تا ۱، فقط برای نشانه‌ی روی صفحه. */
-    var level by mutableFloatStateOf(0f)
+    /** بلندی صدا از ۰ تا ۱ در هر یک‌دهم ثانیه، تازه‌ترین آخر؛ برای موج روی صفحه. */
+    val levels = mutableStateListOf<Float>()
+
+    /** چند یک‌دهم ثانیه شنیده شده. */
+    var ticks by mutableIntStateOf(0)
         private set
 
     private class Turn(val onText: (String) -> Unit, val onEnd: (Problem?) -> Unit) {
@@ -60,6 +64,8 @@ class Dictation(private val context: Context) {
         val t = Turn(onText, onEnd)
         turn = t
         phase = Phase.LISTENING
+        levels.clear()
+        ticks = 0
         // ضبط از همان لحظه شروع می‌شود؛ تا موتور آماده شود صدا در صف می‌ماند و چیزی جا نمی‌افتد
         thread(name = "dictation-mic") { listen(t) }
         engineThread.execute { write(t) }
@@ -70,7 +76,6 @@ class Dictation(private val context: Context) {
         val t = turn ?: return
         t.listening = false
         phase = Phase.WRITING
-        level = 0f
     }
 
     /** قطع فوری، بدون هیچ خبر دیگری. */
@@ -80,7 +85,6 @@ class Dictation(private val context: Context) {
         t.listening = false
         turn = null
         phase = Phase.OFF
-        level = 0f
     }
 
     private fun end(t: Turn, problem: Problem?) = main.post {
@@ -88,7 +92,6 @@ class Dictation(private val context: Context) {
         if (turn !== t) return@post
         turn = null
         phase = Phase.OFF
-        level = 0f
         t.onEnd(problem)
     }
 
@@ -109,7 +112,7 @@ class Dictation(private val context: Context) {
                 val pcm = FloatArray(n) { i -> (chunk[i] / 32768f).also { v -> sum += v * v } }
                 t.sound.put(pcm)
                 val loud = (sqrt(sum / n) * 9f).coerceIn(0f, 1f)
-                main.post { if (turn === t && phase == Phase.LISTENING) level = loud }
+                main.post { if (turn === t && phase == Phase.LISTENING) { levels += loud; if (levels.size > WAVE) levels.removeAt(0); ticks++ } }
             }
         } finally {
             runCatching { mic?.close() }
@@ -148,6 +151,7 @@ class Dictation(private val context: Context) {
     companion object {
         const val RATE = 16000
         private const val CHUNK = RATE / 10
+        const val WAVE = 60
         private val END = FloatArray(0)
 
         // موتور روی یک نخ ثابت می‌ماند، چون همان نخ به هسته‌های پرقدرت بسته می‌شود

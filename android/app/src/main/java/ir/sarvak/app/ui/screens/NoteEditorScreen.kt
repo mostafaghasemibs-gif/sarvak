@@ -1,5 +1,6 @@
 package ir.sarvak.app.ui.screens
 
+import androidx.compose.material.icons.rounded.ArrowUpward
 import ir.sarvak.app.speech.Dictation
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -290,6 +291,7 @@ fun NoteEditorScreen(
     var dictationSpot by remember(entry.uuid) { mutableStateOf<DictationSpot?>(null) }
     // پس از پایان، «بازگردانی» کنار یادداشت می‌ماند تا نوشته‌ی اشتباه با یک لمس پاک شود
     var justDictated by remember(entry.uuid) { mutableStateOf(false) }
+    var dictatedId by remember(entry.uuid) { mutableStateOf<String?>(null) }
     val dictationView = remember { BringIntoViewRequester() }
     val isEditingMode = explicitEditing || imeVisible || isRecordingVoice || dictationSpot != null
 
@@ -626,26 +628,24 @@ fun NoteEditorScreen(
     }
 
     // ---- نوشتن با صدا ----
-    fun writeDictated(text: String) {
-        val spot = dictationSpot ?: return
-        val idx = blocks.indexOfFirst { it.id == spot.block.id }
-        if (idx < 0) return
-        val lead = if (spot.before.isEmpty() || spot.before.last().isWhitespace() || text.isEmpty()) "" else " "
-        val trail = if (spot.after.isEmpty() || spot.after.first().isWhitespace() || text.isEmpty()) "" else " "
-        val head = spot.before + lead + text
-        blocks = blocks.toMutableList().apply { set(idx, RichDocumentEngine.applyTextEdit(spot.block, head + trail + spot.after, emptySet())) }
-        selectionMap = selectionMap + (spot.block.id to TextRange(head.length))
-        dictationSpot = spot.copy(text = text)
-        saveTick++
-    }
-
-    /** پایان نوبت. [keep] خالی یا نادرست یعنی یادداشت همان شود که پیش از حرف زدن بود. */
+    // متن تا پایان نشان داده نمی‌شود تا حدس‌های میان راه حواس گوینده را پرت نکند
+    /** پایان نوبت. [keep] نادرست یعنی یادداشت همان شود که پیش از حرف زدن بود. */
     fun closeDictation(keep: Boolean) {
         val spot = dictationSpot ?: return
         dictation.drop()
         dictationSpot = null
-        if (keep && spot.text.isNotBlank()) { pushUndoSnapshot(spot.original); justDictated = true }
-        else if (blocks !== spot.original) { blocks = spot.original; saveTick++ }
+        val idx = blocks.indexOfFirst { it.id == spot.block.id }
+        val text = spot.text.trim()
+        if (!keep || text.isEmpty() || idx < 0) { blocks = spot.original; return }
+        val lead = if (spot.before.isEmpty() || spot.before.last().isWhitespace()) "" else " "
+        val trail = if (spot.after.isEmpty() || spot.after.first().isWhitespace()) "" else " "
+        val head = spot.before + lead + text
+        pushUndoSnapshot(spot.original)
+        blocks = blocks.toMutableList().apply { set(idx, RichDocumentEngine.applyTextEdit(spot.block, head + trail + spot.after, emptySet())) }
+        selectionMap = selectionMap + (spot.block.id to TextRange(head.length))
+        justDictated = true
+        dictatedId = spot.block.id
+        saveTick++
     }
 
     fun startDictation() {
@@ -672,7 +672,7 @@ fun NoteEditorScreen(
         focusManager.clearFocus()
         keyboardController?.hide()
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        dictation.start(::writeDictated) { problem ->
+        dictation.start({ dictationSpot = dictationSpot?.copy(text = it) }) { problem ->
             val heard = dictationSpot?.text?.isNotBlank() == true
             closeDictation(keep = true)
             val message = when {
@@ -686,13 +686,12 @@ fun NoteEditorScreen(
     }
 
     val saveLatest by rememberUpdatedState { onSave(buildCurrentEntry()) }
-    LaunchedEffect(dictationSpot?.text) {
-        val height = dictationSpot?.let { spots[it.block.id] }?.let { (top, bottom) -> bottom - top } ?: return@LaunchedEffect
+    LaunchedEffect(dictatedId) {
+        val id = dictatedId ?: return@LaunchedEffect
+        delay(60)
+        val height = spots[id]?.let { (top, bottom) -> bottom - top } ?: 0f
         dictationView.bringIntoView(androidx.compose.ui.geometry.Rect(0f, (height - 1f).coerceAtLeast(0f), 1f, height + 1f))
-    }
-    // تا حرف زدن ادامه دارد ذخیره‌ی معمولی منتظر سکوت می‌ماند؛ این یکی هر چند ثانیه ذخیره می‌کند
-    LaunchedEffect(dictationSpot != null) {
-        while (dictationSpot != null && autoSaveEnabled) { delay(3000); if (dictationSpot?.text?.isNotBlank() == true) saveLatest() }
+        dictatedId = null
     }
     val hostView = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(dictationSpot != null) {
@@ -705,8 +704,7 @@ fun NoteEditorScreen(
         lifecycle.addObserver(watcher)
         onDispose {
             lifecycle.removeObserver(watcher)
-            if (dictationSpot?.text?.isNotBlank() == true) saveLatest()
-            dictation.drop()
+            if (dictationSpot != null) { closeDictation(keep = true); if (justDictated) saveLatest() }
             Dictation.release()
         }
     }
@@ -951,7 +949,7 @@ fun NoteEditorScreen(
                     Column(
                         modifier = Modifier
                             .spot(block.id)
-                            .then(if (dictationSpot?.block?.id == block.id) Modifier.bringIntoViewRequester(dictationView) else Modifier)
+                            .then(if (dictatedId == block.id) Modifier.bringIntoViewRequester(dictationView) else Modifier)
                             .fillMaxWidth()
                             .padding(start = AppSpacing.indent * block.indent.coerceIn(0, 4))
                     ) {
@@ -1396,7 +1394,7 @@ fun NoteEditorScreen(
                         DockMode.EDIT -> {
                             val gap = spreadingGap(24.dp)
                             if (dictationSpot != null) DictationBar(
-                                listening = dictation.phase == Dictation.Phase.LISTENING, level = { dictation.level },
+                                dictation,
                                 onCancel = { closeDictation(keep = false) }, onDone = { dictation.stop() }
                             ) else if (isRecordingVoice) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -1769,34 +1767,62 @@ private fun AttachRow(icon: ImageVector, label: String, tint: Color, onClick: ()
 /** جایی که حرف‌ها نوشته می‌شوند: پاراگراف پیش از شروع، متن دو طرف مکان‌نما و کل یادداشت برای «لغو». */
 private data class DictationSpot(val block: RichBlock, val before: String, val after: String, val original: List<RichBlock>, val text: String = "")
 
+/** هنگام حرف زدن فقط موج صدا و زمان دیده می‌شود؛ ✕ لغو می‌کند و فلش آن را به متن تبدیل می‌کند. */
 @Composable
-private fun DictationBar(listening: Boolean, level: () -> Float, onCancel: () -> Unit, onDone: () -> Unit) {
+private fun DictationBar(dictation: Dictation, onCancel: () -> Unit, onDone: () -> Unit) {
     val extra = LocalSarvakColors.current
-    val loud by animateFloatAsState(level(), spring(dampingRatio = 0.9f, stiffness = 400f), label = "loud")
+    val listening = dictation.phase == Dictation.Phase.LISTENING
+    val onYellow = if (extra.groupedBg == Color.Black) Color.Black else Color.White
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).iosPressScale(pressedScale = 0.92f, onClick = onCancel), contentAlignment = Alignment.Center) {
-                Icon(NotesGlyphs.Close, contentDescription = "لغو نوشتن با صدا", tint = extra.mutedText, modifier = Modifier.size(20.dp))
-            }
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                    if (listening) {
-                        Box(Modifier.size(28.dp).graphicsLayer { val s = 0.45f + loud * 0.55f; scaleX = s; scaleY = s }.background(extra.red.copy(alpha = 0.22f), CircleShape))
-                        Box(Modifier.size(10.dp).background(extra.red, CircleShape))
-                    }
-                }
-                Text(
-                    if (listening) "حرف بزنید" else "در حال نوشتن…",
-                    fontSize = TypeSize.body, lineHeight = TypeLine.body, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 6.dp)
-                )
-            }
-            Box(
-                Modifier.size(48.dp).iosPressScale(pressedScale = 0.92f, onClick = { if (listening) onDone() }), contentAlignment = Alignment.Center
-            ) {
-                Box(Modifier.size(42.dp).graphicsLayer { alpha = if (listening) 1f else 0.4f }.background(extra.note, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Check, contentDescription = "پایان نوشتن با صدا", tint = if (extra.groupedBg == Color.Black) Color.Black else Color.White, modifier = Modifier.size(22.dp))
+                Box(Modifier.size(42.dp).background(extra.mutedText.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(NotesGlyphs.Close, contentDescription = "لغو نوشتن با صدا", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                 }
             }
+            androidx.compose.animation.Crossfade(listening, Modifier.weight(1f).padding(horizontal = 8.dp), tween(220), label = "dictation") { on ->
+                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (on) Arrangement.spacedBy(10.dp) else Arrangement.Center) {
+                    if (on) {
+                        val seconds = dictation.ticks / 10
+                        Text(
+                            MediaUtils.formatDuration(seconds * 1000), fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, softWrap = false,
+                            color = extra.mutedText, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp)
+                        )
+                        SoundWave(dictation, extra.note, Modifier.weight(1f).height(40.dp))
+                    } else Text("در حال نوشتن…", fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            Box(Modifier.size(48.dp).iosPressScale(pressedScale = 0.92f, onClick = { if (listening) onDone() }), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).background(extra.note, CircleShape), contentAlignment = Alignment.Center) {
+                    if (listening) Icon(Icons.Rounded.ArrowUpward, contentDescription = "تبدیل به متن", tint = onYellow, modifier = Modifier.size(23.dp))
+                    else androidx.compose.material3.CircularProgressIndicator(color = onYellow, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+/** موج صدای خود گوینده: تازه‌ترین لحظه سمت چپ، کنار دکمه‌ی فلش، زاده می‌شود و نرم به راست می‌رود. */
+@Composable
+private fun SoundWave(dictation: Dictation, color: Color, modifier: Modifier) {
+    val slide = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(dictation.ticks) { slide.snapTo(0f); slide.animateTo(1f, tween(110, easing = androidx.compose.animation.core.LinearEasing)) }
+    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "در حال شنیدن" }) {
+        val bar = 3.dp.toPx()
+        val step = 6.dp.toPx()
+        val count = (size.width / step).toInt()
+        val from = dictation.levels
+        for (i in 0..count) {
+            val loud = from.getOrElse(from.size - 1 - i) { 0f }
+            val x = (i + slide.value - 1f) * step + bar / 2f
+            if (x < 0f || x > size.width) continue
+            // تازه‌ترین میله از هیچ بلند می‌شود و دورترها کم‌رنگ می‌شوند
+            val grown = if (i == 0) slide.value else 1f
+            val tall = bar + (size.height - bar) * loud * grown
+            drawLine(
+                color.copy(alpha = 1f - 0.75f * (i / count.toFloat()).coerceIn(0f, 1f)), androidx.compose.ui.geometry.Offset(x, center.y - (tall - bar) / 2f), androidx.compose.ui.geometry.Offset(x, center.y + (tall - bar) / 2f + 0.01f),
+                strokeWidth = bar, cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
         }
     }
 }

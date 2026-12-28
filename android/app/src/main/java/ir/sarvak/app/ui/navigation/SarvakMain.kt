@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.navigation
 
+import ir.sarvak.app.util.plainError
+import ir.sarvak.app.ui.components.CloudLink
 import androidx.compose.ui.unit.Density
 import ir.sarvak.app.util.SmsText
 import ir.sarvak.app.ui.components.SmsUi
@@ -336,6 +338,7 @@ fun SarvakMain(
         }
     }
 
+    var cloudBroken by remember { mutableStateOf(false) }
     fun triggerSync(silent: Boolean = false) {
         if (!repository.prefs.isLoggedIn) {
             if (!silent) {
@@ -354,11 +357,24 @@ fun SarvakMain(
             isSyncing = false
             lastSyncTime = repository.prefs.lastSyncTime
             reloadAll()
-            if (!silent || !res.ok) {
+            cloudBroken = !res.ok
+            if (!silent) {
                 settingsStatus = if (res.ok) "همگام‌سازی انجام شد." else res.message
-                Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                withContext(Dispatchers.Main) { Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show() }
             }
         }
+    }
+
+    // وصل نبودن فقط با نشان کوچک بالای صفحه گفته می‌شود؛ با برگشتن اینترنت خودش دوباره همگام می‌شود
+    LaunchedEffect(cloudBroken, isLoggedIn) { CloudLink.retry = if (cloudBroken && isLoggedIn) ({ if (!isSyncing) triggerSync(silent = false) }) else null }
+    DisposableEffect(Unit) {
+        val net = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val watch = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { scope.launch { if (cloudBroken) { delay(1500); if (!repository.prefs.autoSync) cloudBroken = false else if (!isSyncing) triggerSync(silent = true) } } }
+            override fun onLost(network: android.net.Network) { scope.launch { cloudBroken = true } }
+        }
+        val watching = runCatching { net.registerDefaultNetworkCallback(watch) }.isSuccess
+        onDispose { if (watching) runCatching { net.unregisterNetworkCallback(watch) } }
     }
 
     fun syncReminder(e: EntryEntity) = ReminderScheduler.sync(context, e)
@@ -1249,7 +1265,7 @@ fun SarvakMain(
                                     isSyncing = false
                                     settingsStatus = res.fold(
                                         onSuccess = { "اتصال به سرور برقرار شد!" },
-                                        onFailure = { "خطا در اتصال: ${it.message}" }
+                                        onFailure = { "خطا در اتصال: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1266,7 +1282,7 @@ fun SarvakMain(
                                             supabaseAnonKey = repository.prefs.supabaseAnonKey
                                             "اتصال به پروژه Supabase برقرار شد! حالا می‌توانید ثبت‌نام یا ورود کنید."
                                         },
-                                        onFailure = { "خطا در اتصال به Supabase: ${it.message}" }
+                                        onFailure = { "خطا در اتصال به Supabase: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1285,7 +1301,7 @@ fun SarvakMain(
                                             settingsStatus = "ورود موفق! همگام‌سازی شروع شد..."
                                             triggerSync(silent = false)
                                         },
-                                        onFailure = { settingsStatus = "خطا در ورود: ${it.message}" }
+                                        onFailure = { settingsStatus = "خطا در ورود: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1296,7 +1312,7 @@ fun SarvakMain(
                                     isSyncing = false
                                     res.fold(
                                         onSuccess = { onSent(); settingsStatus = "کد پیامک شد." },
-                                        onFailure = { settingsStatus = it.message ?: "ارسال کد ناموفق بود." }
+                                        onFailure = { settingsStatus = plainError(it, "ارسال کد ناموفق بود.") }
                                     )
                                 }
                             },
@@ -1315,7 +1331,7 @@ fun SarvakMain(
                                             settingsStatus = "ورود موفق! همگام‌سازی شروع شد..."
                                             triggerSync(silent = false)
                                         },
-                                        onFailure = { settingsStatus = it.message ?: "ورود ناموفق بود." }
+                                        onFailure = { settingsStatus = plainError(it, "ورود ناموفق بود.") }
                                     )
                                 }
                             },
@@ -1334,7 +1350,7 @@ fun SarvakMain(
                                             settingsStatus = "حساب کاربری ساخته شد!"
                                             triggerSync(silent = false)
                                         },
-                                        onFailure = { settingsStatus = "خطا در ساخت حساب: ${it.message}" }
+                                        onFailure = { settingsStatus = "خطا در ساخت حساب: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1354,7 +1370,7 @@ fun SarvakMain(
                                             settingsStatus = "ورود به Supabase موفق بود! همگام‌سازی شروع شد..."
                                             triggerSync(silent = false)
                                         },
-                                        onFailure = { settingsStatus = "خطا در ورود: ${it.message}" }
+                                        onFailure = { settingsStatus = "خطا در ورود: ${plainError(it)}" }
                                     )
                                 }
                             },
@@ -1378,7 +1394,7 @@ fun SarvakMain(
                                                 settingsStatus = "ثبت‌نام انجام شد! ایمیل تأیید برای شما ارسال شد؛ پس از تأیید ایمیل وارد شوید (یا در تنظیمات Auth گزینه Confirm email را خاموش کنید)."
                                             }
                                         },
-                                        onFailure = { settingsStatus = "خطا در ساخت حساب: ${it.message}" }
+                                        onFailure = { settingsStatus = "خطا در ساخت حساب: ${plainError(it)}" }
                                     )
                                 }
                             },

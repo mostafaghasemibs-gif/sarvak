@@ -4,12 +4,7 @@ import ir.sarvak.app.ui.theme.TypeSize
 import ir.sarvak.app.ui.theme.TypeLine
 import android.util.Patterns
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,27 +18,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.TrackChanges
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,18 +52,14 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -90,9 +73,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ir.sarvak.app.data.model.ActionPriority
 import ir.sarvak.app.data.model.ActionRepeat
+import ir.sarvak.app.util.ActionLane
 import ir.sarvak.app.util.ActionSubtaskCodec
 import ir.sarvak.app.data.model.ContactEntity
 import ir.sarvak.app.data.model.EntryEntity
@@ -110,20 +93,20 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 
-/** جای زائده‌ی کوچک کنار حباب؛ همه‌ی حباب‌ها این جا را دارند تا لبه‌هایشان در یک خط بماند. */
+/** جای زائده‌ی کوچک کنار حباب؛ حباب‌ها و کارت‌ها همه این جا را دارند تا لبه‌هایشان در یک خط بماند. */
 private val TAIL = 6.dp
 private val CORNER = 19.dp
 
 /** حباب پیام: گوشه‌های گرد، و برای آخرین پیام هر دسته یک دنباله‌ی کوچک رو به گوینده. */
-class BubbleShape(private val mine: Boolean, private val tail: Boolean) : Shape {
+class BubbleShape(private val right: Boolean, private val tail: Boolean) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
         val t = TAIL.toPx()
         val r = CORNER.toPx().coerceAtMost(size.height / 2f)
         val w = size.width
         val h = size.height
-        val body = Path().apply { addRoundRect(RoundRect(Rect(if (mine) 0f else t, 0f, if (mine) w - t else w, h), CornerRadius(r))) }
+        val body = Path().apply { addRoundRect(RoundRect(Rect(if (right) 0f else t, 0f, if (right) w - t else w, h), CornerRadius(r))) }
         if (!tail) return Outline.Generic(body)
-        fun x(v: Float) = if (mine) w - v else v
+        fun x(v: Float) = if (right) w - v else v
         val drop = Path().apply {
             moveTo(x(t), h - r)
             cubicTo(x(t), h - 6.dp.toPx(), x(t * 0.72f), h - 2.dp.toPx(), x(0f), h - 0.4.dp.toPx())
@@ -155,14 +138,14 @@ private fun inkOf(sent: Boolean): BubbleInk {
 }
 
 /**
- * زمینه‌ی حباب. آنچه به دست خود فرد رسیده آبی است و مثل آی‌مسیج رنگش به جای حباب در صفحه بستگی دارد:
+ * زمینه‌ی حباب. آنچه با پیامک به دست خود فرد رسیده آبی است و مثل آی‌مسیج رنگش به جای حباب در صفحه بستگی دارد:
  * بالا روشن‌تر، پایین پررنگ‌تر.
  */
 private fun Modifier.bubbleFill(shape: Shape, sent: Boolean, grey: Color): Modifier = composed {
     val screen = LocalConfiguration.current.screenHeightDp
     var y by remember { mutableFloatStateOf(0f) }
     this.then(if (sent) Modifier.onGloballyPositioned { y = it.positionInRoot().y } else Modifier).clip(shape).drawBehind {
-        if (sent) drawRect(Brush.verticalGradient(listOf(Color(0xFF3BA6FF), Color(0xFF0A78F5)), startY = -y, endY = screen.dp.toPx() - y))
+        if (sent) drawRect(Brush.verticalGradient(listOf(Color(0xFF2A93FF), Color(0xFF0A70EC)), startY = -y, endY = screen.dp.toPx() - y))
         else drawRect(grey)
     }
 }
@@ -185,36 +168,15 @@ private fun sideOf(text: String): TextAlign = if (text.any { it in '\u0600'..'\u
 
 private val JUNK = listOf("☐", "□", "|")
 
-private fun kindOf(e: EntryEntity): Pair<ImageVector, String>? = when {
-    e.isLocked || e.mediaType == "image" || e.mediaType == "audio" -> null
-    Meeting.isMeeting(e) -> Icons.Rounded.CalendarMonth to Meeting.TITLE
-    e.type == EntryType.ACTION -> Icons.Rounded.Checklist to e.type.label
-    e.type == EntryType.DEAL -> Icons.Rounded.Paid to e.type.label
-    e.type == EntryType.OKR -> Icons.Rounded.TrackChanges to e.type.label
-    e.type == EntryType.FEEDBACK -> Icons.Rounded.RateReview to e.type.label
-    else -> null
-}
-
-@Composable
-private fun kindColor(e: EntryEntity): Color {
-    val extra = LocalSarvakColors.current
-    return when {
-        Meeting.isMeeting(e) -> extra.red
-        e.type == EntryType.ACTION -> extra.action
-        e.type == EntryType.DEAL -> extra.deal
-        e.type == EntryType.OKR -> Color(0xFF5856D6)
-        else -> extra.feedback
-    }
-}
-
-/** پیامی که با پیامک فرستاده شده و لغو نشده؛ سمت راست و آبی. */
+/** پیامی که با پیامک فرستاده شده و لغو نشده؛ سمت چپ، و اگر نوشته باشد آبی. هرچه برای خود کاربر است سمت راست می‌آید. */
 fun reached(e: EntryEntity): Boolean = !e.isLocked && e.sentViaSms && e.smsStatus != SmsStatus.CANCELLED
 
-/** کارت مستقل، با عکس فرد در گوشه‌ی خودش. */
-fun isChatCard(e: EntryEntity): Boolean = !e.isLocked && e.mediaType != "image" && e.mediaType != "audio" && (e.type == EntryType.OKR || e.type == EntryType.DEAL || Meeting.isMeeting(e))
+/** هر چیزی جز نوشته، عکس و صدا: کارت با نشان خودش. */
+fun isChatCard(e: EntryEntity): Boolean = !e.isLocked && e.mediaType != "image" && e.mediaType != "audio" && e.type != EntryType.NOTE
 
 /**
- * یک ردیف گفتگو. [last] یعنی آخرین حباب از یک دسته‌ی پشت سر هم؛ دنباله و عکس فقط کنار آن می‌آید.
+ * یک ردیف گفتگو. [last] یعنی آخرین حباب از یک دسته‌ی پشت سر هم؛ دنباله فقط کنار آن می‌آید.
+ * مثل آی‌مسیج کنار حباب نه عکس هست و نه ساعت؛ ساعت وسط صفحه، میان دسته‌ها نوشته می‌شود.
  * [receipt] نوشته‌ی ریز زیر آخرین پیامک است.
  */
 @Composable
@@ -226,65 +188,37 @@ fun ChatRow(
 ) {
     val extra = LocalSarvakColors.current
     val sent = reached(entry)
-    val card = isChatCard(entry)
-    val kind = kindOf(entry)
-    // تا خودش نرسیده، نام و عکس و ساعتش هم دیده نمی‌شود
-    val onTheWay by remember(entry.uuid) { derivedStateOf { Landing.uuid == entry.uuid && (Landing.ghost || Landing.flight in 0f..0.7f) } }
-    val around by animateFloatAsState(if (onTheWay) 0f else 1f, if (onTheWay) snap() else tween(180), label = "around")
-    val fade = Modifier.graphicsLayer { alpha = around }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalAlignment = if (sent) Alignment.End else Alignment.Start) {
-        val edge = Modifier.padding(start = if (sent || card) 6.dp else 48.dp, end = 12.dp)
-        if (kind != null) Row(edge.then(fade).padding(top = 8.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Icon(kind.first, contentDescription = null, tint = kindColor(entry), modifier = Modifier.size(17.dp))
-            Text(kind.second, fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.Bold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
-            val more = detailsOf(entry, contact.name)
-            if (more.isNotEmpty()) Text(more, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalAlignment = if (sent) Alignment.Start else Alignment.End) {
+        Box(Modifier.widthIn(max = bubbleMax(LocalConfiguration.current.screenWidthDp.dp))) {
+            val touch = Modifier.iosPressClickable(onLongClick = onOpenMenu, onClick = onOpen)
+            if (isChatCard(entry)) KindCard(entry, contact, sent, touch, onToggleDone, onToggleSubtask)
+            else Bubble(entry, sent, last, touch, isPlayingVoice, voiceProgress, onToggleVoicePlay, onOpenImage, onOpenMenu)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (sent) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
-            if (sent) TimeBeside(entry.createdAt, fade)
-            else if (!card) Box(Modifier.width(34.dp).then(fade), contentAlignment = Alignment.BottomStart) {
-                if (last) ContactAvatar(name = contact.name, colorIndex = contact.avatarColor, size = 30.dp, photoUri = contact.avatarUri)
-            }
-            Box(Modifier.weight(1f, fill = false)) {
-                val touch = Modifier.iosPressClickable(onLongClick = onOpenMenu, onClick = onOpen)
-                if (card) KindCard(entry, contact, sent, touch)
-                else Bubble(entry, sent, last, touch, isPlayingVoice, voiceProgress, onToggleVoicePlay, onOpenImage, onToggleDone, onToggleSubtask, onOpenMenu)
-            }
-            if (!sent) TimeBeside(entry.createdAt, fade)
-        }
-        if (receipt != null) Text(receipt, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText, modifier = Modifier.padding(end = 10.dp, top = 2.dp))
+        if (receipt != null) Text(receipt, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText, modifier = Modifier.padding(start = 10.dp, top = 2.dp))
     }
 }
 
-@Composable
-private fun TimeBeside(at: Long, modifier: Modifier) {
-    Text(
-        PersianDate.formatTime(at), fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, maxLines = 1, softWrap = false, color = LocalSarvakColors.current.mutedText,
-        modifier = modifier.padding(horizontal = 6.dp).padding(bottom = 6.dp)
-    )
-}
-
+/** فقط آنچه از حالت عادی بیرون است؛ «کار خودم» و اولویت معمولی گفتن ندارد. */
 private fun detailsOf(e: EntryEntity, who: String): String = buildList {
     if (e.type == EntryType.ACTION && !Meeting.isMeeting(e)) {
-        add(ActionLanes.title(ActionLanes.of(e), who))
-        if (e.priority > 0) add(ActionPriority.fromLevel(e.priority).label)
+        ActionLanes.of(e).takeIf { it != ActionLane.MINE }?.let { add(ActionLanes.title(it, who)) }
+        if (e.priority >= ActionPriority.HIGH.level) add(ActionPriority.HIGH.label)
         if (e.repeatRule.isNotEmpty()) add(ActionRepeat.fromKey(e.repeatRule).label)
     }
     Outcomes.label(e).takeIf { it.isNotEmpty() }?.let { add(it) }
-    if (e.type == EntryType.OKR) OkrCodec.decode(e.subtasksJson).period.takeIf { it.isNotBlank() }?.let { add(it) }
     if (e.type == EntryType.DEAL && e.isDone) add("تسویه شد")
 }.joinToString(" · ")
 
 @Composable
 private fun Bubble(
     entry: EntryEntity, sent: Boolean, last: Boolean, touch: Modifier, isPlayingVoice: Boolean, voiceProgress: Float,
-    onToggleVoicePlay: () -> Unit, onOpenImage: (String) -> Unit, onToggleDone: () -> Unit, onToggleSubtask: (String) -> Unit, onOpenMenu: () -> Unit
+    onToggleVoicePlay: () -> Unit, onOpenImage: (String) -> Unit, onOpenMenu: () -> Unit
 ) {
     val ink = inkOf(sent)
-    val shape = remember(sent, last) { BubbleShape(sent, last) }
+    val shape = remember(sent, last) { BubbleShape(!sent, last) }
     val grey = chatGrey()
     val fill = Modifier.landing(entry.uuid).bubbleFill(shape, sent, grey)
-    val inner = Modifier.padding(start = if (sent) 0.dp else TAIL, end = if (sent) TAIL else 0.dp)
+    val inner = Modifier.padding(start = if (sent) TAIL else 0.dp, end = if (sent) 0.dp else TAIL)
     if (entry.isLocked) {
         Row(fill.then(touch).then(inner).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Rounded.Lock, contentDescription = null, tint = ink.accent, modifier = Modifier.size(17.dp))
@@ -294,7 +228,7 @@ private fun Bubble(
     }
     val caption = entry.content.trim().takeIf { it.isNotEmpty() && it != "تصویر پیوست‌شده" && it != "یادداشت صوتی" }
     if (entry.mediaType == "image") {
-        Column(horizontalAlignment = if (sent) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(horizontalAlignment = if (sent) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Box(inner.landing(entry.uuid)) { PhotoBubble(entry.mediaLocalPath, onClick = onOpenImage, onLongClick = onOpenMenu) }
             if (caption != null) Box(Modifier.bubbleFill(shape, sent, grey).then(touch).then(inner)) { BubbleText(caption, ink) }
         }
@@ -307,39 +241,25 @@ private fun Bubble(
         }
         return
     }
-    val isAction = entry.type == EntryType.ACTION
-    val faded = isAction && entry.isDone
     Column(fill.then(touch).then(inner).padding(horizontal = 14.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            if (isAction) TickCircle(
-                entry.isDone, 24.dp, closed = Outcomes.isUnfinished(entry),
-                modifier = Modifier.padding(top = 2.dp, end = 10.dp)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggleDone)
-                    .semantics { contentDescription = if (entry.isDone) "برگرداندن" else "ثبت نتیجه" }
-            )
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Column(Modifier.weight(1f, fill = false)) {
-                    val lines = remember(entry.content) { entry.content.lines().map { it.trim() }.filter { it.isNotEmpty() && it !in JUNK } }
-                    val title = if (entry.type == EntryType.NOTE) entry.title.trim() else ""
-                    if (title.isNotEmpty()) Text(title, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.Bold, textAlign = sideOf(title), color = ink.text)
-                    val body = lines.joinToString("\n")
-                    if (body.isNotEmpty()) Text(
-                        remember(body, ink.link) { linked(body, ink.link) }, textAlign = sideOf(body), fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 14, overflow = TextOverflow.Ellipsis,
-                        textDecoration = if (faded) TextDecoration.LineThrough else null, color = if (faded) ink.soft else ink.text
-                    )
-                }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Column {
+                val title = entry.title.trim()
+                if (title.isNotEmpty()) Text(title, fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, textAlign = sideOf(title), color = ink.text)
+                val body = remember(entry.content) { linesOf(entry).joinToString("\n") }
+                if (body.isNotEmpty()) Text(
+                    remember(body, ink.link) { linked(body, ink.link) }, textAlign = sideOf(body), fontSize = TypeSize.body, lineHeight = TypeLine.body,
+                    maxLines = 14, overflow = TextOverflow.Ellipsis, color = ink.text
+                )
             }
         }
         val drawing = remember(entry.richJson) { Ink.firstOf(entry.richJson) }
         if (drawing.isNotEmpty()) InkThumb(drawing, Modifier.padding(vertical = 6.dp).width(230.dp).height(130.dp))
-        if (isAction) Subtasks(entry, ink, onToggleSubtask)
-        if (entry.type == EntryType.FEEDBACK) Text(
-            if (entry.isDone) "انجام شد" else "در حال انجام", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = ink.link,
-            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggleDone)
-        )
         DueLine(entry, ink)
     }
 }
+
+private fun linesOf(e: EntryEntity): List<String> = e.content.lines().map { it.trim() }.filter { it.isNotEmpty() && it !in JUNK }
 
 @Composable
 private fun BubbleText(text: String, ink: BubbleInk) {
@@ -363,7 +283,7 @@ private fun DueLine(entry: EntryEntity, ink: BubbleInk) {
 private fun Subtasks(entry: EntryEntity, ink: BubbleInk, onToggle: (String) -> Unit) {
     val steps = remember(entry.subtasksJson) { ActionSubtaskCodec.decode(entry.subtasksJson) }
     if (steps.isEmpty()) return
-    Column(Modifier.padding(vertical = 4.dp)) {
+    Column(Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp)) {
         steps.forEach { st ->
             Row(
                 Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onToggle(st.id) }.padding(vertical = 3.dp),
@@ -376,89 +296,93 @@ private fun Subtasks(entry: EntryEntity, ink: BubbleInk, onToggle: (String) -> U
     }
 }
 
-/** جلسه، معامله و OKR: کارتی با یک نشان بزرگ در وسط، نام پررنگ زیر آن و عکس فرد در گوشه. */
+/**
+ * اقدام، جلسه، معامله، بازخورد و OKR: همه یک قالب دارند. نشان در سمت راست می‌گوید این چیست، نوشته کنار آن می‌آید.
+ * زمینه مثل کارت‌های آی‌مسیج همیشه خنثی است؛ پیامک‌شده‌ها فقط سمت چپ می‌نشینند.
+ */
 @Composable
-private fun KindCard(entry: EntryEntity, contact: ContactEntity, sent: Boolean, touch: Modifier) {
-    val ink = inkOf(sent)
-    val shape = RoundedCornerShape(18.dp)
-    val lines = remember(entry.content) { entry.content.lines().map { it.trim() }.filter { it.isNotEmpty() && it !in JUNK } }
-    Box(Modifier.padding(start = if (sent) 0.dp else 6.dp, end = if (sent) TAIL else 0.dp).landing(entry.uuid)) {
-        Column(Modifier.widthIn(max = 262.dp).fillMaxWidth().bubbleFill(shape, sent, chatGrey()).then(touch).padding(horizontal = 16.dp, vertical = 14.dp)) {
-            when {
-                entry.type == EntryType.OKR -> Goal(entry, ink)
-                entry.type == EntryType.DEAL -> {
-                    val money = entry.amount?.let { PersianDate.formatMoney(it) }
-                    if (money != null) Text(
-                        money, fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1, fontWeight = FontWeight.Bold, color = ink.text, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
-                        modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp)
-                    )
-                    val first = lines.firstOrNull().orEmpty().let { l -> if (money != null) l.removeSuffix("— $money").trim() else l }
-                    CardWords(first, lines.drop(1).joinToString("\n"), ink)
-                    val way = when {
-                        first.startsWith("پرداخت") || first.startsWith("فروش") -> "طلب شما"
-                        first.startsWith("دریافت") || first.startsWith("خرید") -> "بدهی شما"
-                        else -> null
+private fun KindCard(entry: EntryEntity, contact: ContactEntity, sent: Boolean, touch: Modifier, onToggleDone: () -> Unit, onToggleSubtask: (String) -> Unit) {
+    val ink = inkOf(false)
+    val lines = remember(entry.content) { linesOf(entry) }
+    val text = lines.joinToString("\n")
+    val details = detailsOf(entry, contact.name)
+    Box(Modifier.padding(start = if (sent) TAIL else 0.dp, end = if (sent) 0.dp else TAIL).landing(entry.uuid)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Column(Modifier.width(284.dp).bubbleFill(RoundedCornerShape(CORNER), false, chatGrey()).then(touch).padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    KindTile(entry, onToggleDone)
+                    Column(Modifier.weight(1f)) {
+                        when {
+                            Meeting.isMeeting(entry) -> {
+                                CardTitle(Meeting.topic(entry).ifBlank { "جلسه با ${contact.name}" }, ink)
+                                if (entry.dueAt != null) CardLine(Meeting.whenLabel(entry.dueAt), ink)
+                                if (entry.isDone) CardLine(if (Outcomes.isUnfinished(entry)) "برگزار نشد" else "برگزار شد", ink) else CardLine(details, ink)
+                            }
+                            entry.type == EntryType.DEAL -> {
+                                val money = entry.amount?.let { PersianDate.formatMoney(it) }
+                                val first = lines.firstOrNull().orEmpty().let { l -> if (money != null) l.removeSuffix("— $money").trim() else l }
+                                CardTitle(money ?: first, ink)
+                                if (money != null) CardLine(first, ink)
+                                CardLine(lines.drop(1).joinToString("\n"), ink)
+                                val way = when {
+                                    first.contains("طلب") || first.contains("بدهی") -> ""
+                                    first.startsWith("پرداخت") || first.startsWith("فروش") -> "طلب شما"
+                                    first.startsWith("دریافت") || first.startsWith("خرید") -> "بدهی شما"
+                                    else -> ""
+                                }
+                                CardLine(listOf(way, details).filter { it.isNotEmpty() }.joinToString(" · "), ink)
+                            }
+                            entry.type == EntryType.OKR -> {
+                                val goal = remember(entry.subtasksJson) { OkrCodec.decode(entry.subtasksJson) }
+                                CardTitle(text, ink)
+                                CardLine(listOf("${PersianDate.toPersianDigits(goal.overallProgress.toString())}٪", goal.period, details).filter { it.isNotBlank() }.joinToString(" · "), ink)
+                                DueLine(entry, ink)
+                            }
+                            else -> {
+                                CardTitle(text, ink, struck = entry.type == EntryType.ACTION && entry.isDone)
+                                CardLine(details, ink)
+                                if (entry.type == EntryType.FEEDBACK) Text(
+                                    if (entry.isDone) "انجام شد" else "در حال انجام", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = ink.link,
+                                    modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggleDone)
+                                )
+                                DueLine(entry, ink)
+                            }
+                        }
                     }
-                    if (way != null && !first.contains("طلب") && !first.contains("بدهی")) Text(way, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = ink.soft, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
                 }
-                else -> {
-                    val at = entry.dueAt ?: entry.createdAt
-                    CalendarTile(at, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 12.dp))
-                    CardWords(Meeting.topic(entry).ifBlank { "جلسه با ${contact.name}" }, if (entry.dueAt != null) Meeting.whenLabel(at) else "", ink)
-                    if (entry.isDone) Text(if (Outcomes.isUnfinished(entry)) "برگزار نشد" else "برگزار شد", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, color = ink.soft, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
-                }
+                val drawing = remember(entry.richJson) { Ink.firstOf(entry.richJson) }
+                if (drawing.isNotEmpty()) InkThumb(drawing, Modifier.padding(top = 8.dp).fillMaxWidth().height(130.dp))
+                if (entry.type == EntryType.ACTION) Subtasks(entry, ink, onToggleSubtask)
+                if (entry.type == EntryType.OKR) KeyResults(entry, ink)
             }
         }
-        Box(Modifier.align(Alignment.TopEnd).padding(8.dp).border(2.dp, chatPaper(), CircleShape).padding(2.dp)) {
-            ContactAvatar(name = contact.name, colorIndex = contact.avatarColor, size = 28.dp, photoUri = contact.avatarUri)
-        }
     }
 }
 
 @Composable
-private fun CardWords(title: String, more: String, ink: BubbleInk) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(Modifier.fillMaxWidth()) {
-            if (title.isNotEmpty()) Text(title, modifier = Modifier.fillMaxWidth(), textAlign = sideOf(title), fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, color = ink.text)
-            if (more.isNotEmpty()) Text(more, modifier = Modifier.fillMaxWidth(), textAlign = sideOf(more), fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 4, overflow = TextOverflow.Ellipsis, color = ink.soft)
-        }
-    }
-}
-
-/** برگه‌ی تقویم با نوار قرمز، مثل نشان تقویم گوشی. */
-@Composable
-private fun CalendarTile(at: Long, modifier: Modifier) {
-    val parts = remember(at) { PersianDate.formatDate(at).split(' ') }
-    Column(modifier.size(66.dp).clip(RoundedCornerShape(15.dp)).background(Color.White), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(22.dp).background(Color(0xFFFF3B30)), contentAlignment = Alignment.Center) {
-            Text(parts.getOrNull(1).orEmpty(), fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, fontWeight = FontWeight.Bold, maxLines = 1, color = Color.White)
-        }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(parts.firstOrNull().orEmpty(), fontSize = TypeSize.noteTitle, lineHeight = TypeLine.noteTitle, fontWeight = FontWeight.Bold, color = Color(0xFF1C1C1E)) }
-    }
+private fun CardTitle(text: String, ink: BubbleInk, struck: Boolean = false) {
+    if (text.isNotEmpty()) Text(
+        remember(text, ink.link) { linked(text, ink.link) }, textAlign = sideOf(text), fontSize = TypeSize.callout, lineHeight = TypeLine.callout, fontWeight = FontWeight.Medium,
+        maxLines = 6, overflow = TextOverflow.Ellipsis, textDecoration = if (struck) TextDecoration.LineThrough else null, color = if (struck) ink.soft else ink.text
+    )
 }
 
 @Composable
-private fun Goal(entry: EntryEntity, ink: BubbleInk) {
-    val data = remember(entry.subtasksJson) { OkrCodec.decode(entry.subtasksJson) }
-    val progress by animateFloatAsState(data.overallProgress / 100f, spring(dampingRatio = 0.8f, stiffness = 360f), label = "goalRing")
-    val color = if (ink.text == Color.White && ink.link == Color.White) Color.White else if (isNight()) Color(0xFF7D7AFF) else Color(0xFF5856D6)
-    Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(70.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(progress = { 1f }, color = color.copy(alpha = 0.20f), strokeWidth = 7.dp, trackColor = Color.Transparent, modifier = Modifier.fillMaxSize())
-            CircularProgressIndicator(progress = { progress }, color = color, strokeWidth = 7.dp, trackColor = Color.Transparent, strokeCap = StrokeCap.Round, modifier = Modifier.fillMaxSize())
-            Text("${PersianDate.toPersianDigits(data.overallProgress.toString())}٪", fontSize = TypeSize.body, lineHeight = TypeLine.body, fontWeight = FontWeight.Bold, color = ink.text)
-        }
-    }
-    CardWords(entry.content.trim(), "", ink)
-    data.keyResults.forEach { kr ->
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+private fun CardLine(text: String, ink: BubbleInk) {
+    if (text.isNotEmpty()) Text(text, textAlign = sideOf(text), fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 4, overflow = TextOverflow.Ellipsis, color = ink.soft)
+}
+
+@Composable
+private fun KeyResults(entry: EntryEntity, ink: BubbleInk) {
+    val results = remember(entry.subtasksJson) { OkrCodec.decode(entry.subtasksJson).keyResults }
+    if (results.isNotEmpty()) Column(Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp)) {
+        results.forEach { kr ->
             Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(kr.title, textAlign = sideOf(kr.title), fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, color = ink.soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text("${PersianDate.toPersianDigits(kr.progress.toString())}٪", fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, fontWeight = FontWeight.Medium, color = ink.text)
             }
         }
     }
-    DueLine(entry, ink)
 }
 
 /** پیامی که همین حالا فرستاده شد و هنوز در راه جای خودش است. */
@@ -471,7 +395,7 @@ class SendFlight(val text: String, val sms: Boolean, val from: Rect) { val stamp
 fun FlyingBubble(flight: SendFlight, onLanded: () -> Unit) {
     val rise = remember(flight) { Animatable(0f) }
     val slide = remember(flight) { Animatable(0f) }
-    val shape = remember(flight) { BubbleShape(flight.sms, true) }
+    val shape = remember(flight) { BubbleShape(!flight.sms, true) }
     val grey = chatGrey()
     var own by remember(flight) { mutableStateOf(Size.Zero) }
     LaunchedEffect(flight) {
@@ -488,7 +412,7 @@ fun FlyingBubble(flight: SendFlight, onLanded: () -> Unit) {
     Box(Modifier.fillMaxSize().clearAndSetSemantics { }) {
         Box(
             Modifier.onGloballyPositioned { own = Size(it.size.width.toFloat(), it.size.height.toFloat()) }.graphicsLayer {
-                val inset = 14.dp.toPx() + if (flight.sms) 0f else TAIL.toPx()
+                val inset = 14.dp.toPx() + if (flight.sms) TAIL.toPx() else 0f
                 val start = Offset(flight.from.left - inset, flight.from.bottom + 8.dp.toPx() - own.height)
                 val to = Landing.rect?.takeIf { Landing.stamp != flight.stamp && it.height > 0f }
                 val p = rise.value
@@ -496,14 +420,14 @@ fun FlyingBubble(flight: SendFlight, onLanded: () -> Unit) {
                 translationY = start.y + ((to?.top ?: start.y) - start.y) * p
                 // کش آمدن به اندازه‌ی سرعت
                 val pull = (kotlin.math.abs(rise.velocity) * 0.022f).coerceAtMost(0.16f)
-                transformOrigin = TransformOrigin(if (flight.sms) 1f else 0f, 1f)
+                transformOrigin = TransformOrigin(if (flight.sms) 0f else 1f, 1f)
                 scaleY = 1f + pull
                 scaleX = 1f - pull * 0.35f
             }.widthIn(max = bubbleMax(side)).bubbleFill(shape, flight.sms, grey)
-                .padding(start = if (flight.sms) 0.dp else TAIL, end = if (flight.sms) TAIL else 0.dp)
+                .padding(start = if (flight.sms) TAIL else 0.dp, end = if (flight.sms) 0.dp else TAIL)
         ) { BubbleText(flight.text, inkOf(flight.sms)) }
     }
 }
 
-/** پهن‌ترین حباب، پس از عکس و ساعت کنارش. */
-private fun bubbleMax(screen: Dp): Dp = screen - 20.dp - 34.dp - 44.dp
+/** پهن‌ترین حباب؛ مثل آی‌مسیج حدود سه‌چهارم صفحه. */
+private fun bubbleMax(screen: Dp): Dp = (screen * 0.77f).coerceAtLeast(296.dp)

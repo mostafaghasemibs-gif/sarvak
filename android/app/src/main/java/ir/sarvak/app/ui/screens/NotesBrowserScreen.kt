@@ -1136,7 +1136,7 @@ private fun FoldersHubContent(
         }
 
         item {
-            HubTitle("پوشه‌ها", null, Modifier.collapseTitle(folderListState, index = 1))
+            HubTitle("یادداشت‌ها", null, Modifier.collapseTitle(folderListState, index = 1))
         }
 
         // «همه» عدد ندارد و جدا از پوشه‌هاست

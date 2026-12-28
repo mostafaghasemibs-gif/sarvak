@@ -475,9 +475,9 @@ fun ContactsScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
-                            // تیتر بزرگ و تمیز سروک
+                            // هم‌نام همان زبانه
                             item(key = "large_title") {
-                                HubTitle("Kin", if (isCloudConnected) "متصل به فضای ابری" else null, Modifier.collapseTitle(hubListState))
+                                HubTitle("اشخاص", null, Modifier.collapseTitle(hubListState))
                             }
 
                             if (hubQuery.isNotBlank()) {

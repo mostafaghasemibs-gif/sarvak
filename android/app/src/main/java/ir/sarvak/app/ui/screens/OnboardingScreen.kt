@@ -1,5 +1,6 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.util.plainError
 import ir.sarvak.app.ui.theme.TypeSize
 import ir.sarvak.app.ui.theme.TypeLine
 import androidx.activity.compose.BackHandler
@@ -73,7 +74,7 @@ fun OnboardingScreen(
         scope.launch {
             requestCode(phone).fold(
                 { codeSent = true; code = ""; resendIn = 60 },
-                { error = it.message ?: "ارسال کد ناموفق بود." }
+                { error = plainError(it, "ارسال کد ناموفق بود.") }
             )
             busy = false
         }
@@ -134,7 +135,7 @@ fun OnboardingScreen(
                     if (!codeSent) send() else {
                         busy = true; error = null
                         scope.launch {
-                            verifyCode(phone, code).onFailure { error = it.message ?: "ورود ناموفق بود." }
+                            verifyCode(phone, code).onFailure { error = plainError(it, "ورود ناموفق بود.") }
                             busy = false
                         }
                     }

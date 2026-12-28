@@ -1,5 +1,9 @@
 package ir.sarvak.app.ui.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.CloudOff
 import ir.sarvak.app.ui.theme.TypeSize
 import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.core.animateFloatAsState
@@ -51,11 +55,22 @@ import ir.sarvak.app.util.PersianDate
  * اندازه، وزن و رنگ فقط همین‌جا تعیین می‌شود تا سه صفحه همیشه یکسان بمانند.
  */
 
-/** تیتر بزرگ و زیرنویس خاکستری. */
+/** وقتی همگام‌سازی نشده پر است: نشان کوچک ابر خط‌خورده کنار عنوان می‌آید و با زدنش دوباره امتحان می‌شود. */
+object CloudLink { var retry by mutableStateOf<(() -> Unit)?>(null) }
+
+/** عنوان صفحه و زیرنویس خاکستری. */
 @Composable
 fun HubTitle(title: String, subtitle: String?, modifier: Modifier = Modifier) {
     Column(modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 10.dp)) {
-        Text(title, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            CloudLink.retry?.let { retry ->
+                Icon(
+                    Icons.Rounded.CloudOff, contentDescription = "به فضای ابری وصل نیست", tint = LocalSarvakColors.current.mutedText,
+                    modifier = Modifier.clip(CircleShape).clickable(onClick = retry).padding(8.dp).size(20.dp)
+                )
+            }
+        }
         if (subtitle != null) {
             Text(subtitle, fontSize = TypeSize.callout, lineHeight = TypeLine.callout, color = LocalSarvakColors.current.mutedText, modifier = Modifier.padding(top = 2.dp))
         }
@@ -101,7 +116,7 @@ fun HubSectionHeader(title: String, collapsed: Boolean = false, showChevron: Boo
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = TypeSize.heading1, lineHeight = TypeLine.heading1), color = MaterialTheme.colorScheme.onSurface)
+        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = TypeSize.subheading, lineHeight = TypeLine.subheading, fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface)
         if (onToggle != null && (showChevron || collapsed)) {
             Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = LocalSarvakColors.current.mutedText, modifier = Modifier.size(21.dp).rotate(rotation))
         }

@@ -236,7 +236,8 @@ private enum class TimelineFilter(val label: String) {
 }
 
 private sealed class TimelineRow {
-    data class DateHeader(val day: Long) : TimelineRow()
+    /** تاریخ در آغاز هر روز، و فقط ساعت پس از فاصله‌ای بیشتر از یک ساعت. */
+    data class DateHeader(val at: Long, val uuid: String, val newDay: Boolean) : TimelineRow()
     data class EntryItem(val entry: EntryEntity) : TimelineRow()
 }
 
@@ -400,7 +401,8 @@ fun TimelineScreen(
         sorted.forEachIndexed { i, e ->
             out.add(TimelineRow.EntryItem(e))
             val older = sorted.getOrNull(i + 1)
-            if (older == null || PersianDate.fromMillis(older.createdAt) != PersianDate.fromMillis(e.createdAt)) out.add(TimelineRow.DateHeader(e.createdAt))
+            val newDay = older == null || PersianDate.fromMillis(older.createdAt) != PersianDate.fromMillis(e.createdAt)
+            if (newDay || e.createdAt - older!!.createdAt > 3600_000L) out.add(TimelineRow.DateHeader(e.createdAt, e.uuid, newDay))
         }
         out
     }
@@ -415,12 +417,12 @@ fun TimelineScreen(
     var flight by remember { mutableStateOf<SendFlight?>(null) }
     val fieldAt = remember { arrayOf(Rect.Zero) }
     onSending = { text, sms -> if (filter == TimelineFilter.ALL || filter == TimelineFilter.NOTE) { ir.sarvak.app.ui.components.Landing.ghost = true; flight = SendFlight(text, sms, fieldAt[0]) } }
-    // پشت سر هم‌ها یک دسته‌اند؛ دنباله و عکس فقط کنار آخری می‌آید
+    // پشت سر هم‌ها یک دسته‌اند؛ دنباله فقط کنار آخری می‌آید و میان دو دسته کمی فاصله است
     val lastOfGroup = remember(rows) {
         rows.mapIndexedNotNull { i, row ->
             val e = (row as? TimelineRow.EntryItem)?.entry ?: return@mapIndexedNotNull null
             val next = (rows.getOrNull(i - 1) as? TimelineRow.EntryItem)?.entry
-            e.uuid.takeIf { next == null || reached(next) != reached(e) || isChatCard(next) }
+            e.uuid.takeIf { next == null || reached(next) != reached(e) || isChatCard(next) || isChatCard(e) }
         }.toSet()
     }
     val lastSms = remember(filteredEntries) { filteredEntries.filter { reached(it) }.maxByOrNull { it.createdAt } }
@@ -555,7 +557,7 @@ fun TimelineScreen(
                     reverseLayout = true,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 12.dp, bottom = 84.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom)
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom)
                 ) {
                     if (needsNextStep) item(key = "next_step") {
                         ChatHub(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) { HubActionRow(Icons.Rounded.Checklist, "قدم بعدی چیست؟", "کار باز یا جلسه‌ای با ${contact.name} ندارید") { showActionDialog = true } }
@@ -564,15 +566,15 @@ fun TimelineScreen(
                         count = rows.size,
                         key = { idx ->
                             when (val r = rows[idx]) {
-                                is TimelineRow.DateHeader -> "day_${PersianDate.formatDate(r.day)}"
+                                is TimelineRow.DateHeader -> if (r.newDay) "day_${PersianDate.formatDate(r.at)}" else "time_${r.uuid}"
                                 is TimelineRow.EntryItem -> "ent_${r.entry.uuid}"
                             }
                         }
                     ) { idx ->
                         when (val row = rows[idx]) {
                             is TimelineRow.DateHeader -> {
-                                Box(modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
-                                    DayChip(row.day)
+                                Box(modifier = Modifier.fillMaxWidth().padding(top = if (row.newDay) 16.dp else 8.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
+                                    TimeMark(row.at, row.newDay)
                                 }
                             }
                             is TimelineRow.EntryItem -> {
@@ -581,7 +583,7 @@ fun TimelineScreen(
                                 SwipeRow(
                                     key = e.uuid,
                                     group = swipeGroup,
-                                    modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = spring(dampingRatio = 0.92f, stiffness = 270f, visibilityThreshold = IntOffset.VisibilityThreshold)).padding(bottom = if (e.uuid in lastOfGroup) 5.dp else 0.dp).onGloballyPositioned { rowAt[e.uuid] = it.boundsInRoot() },
+                                    modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = spring(dampingRatio = 0.92f, stiffness = 270f, visibilityThreshold = IntOffset.VisibilityThreshold)).padding(bottom = if (e.uuid in lastOfGroup) 7.dp else 0.dp).onGloballyPositioned { rowAt[e.uuid] = it.boundsInRoot() },
                                     leading = if (e.isLocked) null else SwipeAction("پیامک", Icons.Rounded.Sms, extra.sms) { onSendEntrySms(currentEntry) },
                                     trailing = SwipeAction("حذف", Icons.Rounded.Delete, extra.red) { onDeleteEntry(currentEntry) }
                                 ) {
@@ -635,7 +637,7 @@ fun TimelineScreen(
                     androidx.compose.animation.AnimatedVisibility(shownDay != null, Modifier.align(Alignment.TopCenter), enter = fadeIn(tween(120)), exit = fadeOut(tween(260))) {
                         var last by remember { mutableStateOf(shownDay ?: 0L) }
                         shownDay?.let { last = it }
-                        DayChip(last, Modifier.padding(top = 8.dp), floating = true)
+                        DayChip(last, Modifier.padding(top = 8.dp))
                     }
                 }
             }
@@ -690,9 +692,14 @@ fun TimelineScreen(
         // منوی Haptic Long-Press (تک‌رنگ و شیشه‌ای ۲۶dp مطابق روح طراحی اپل)
         contextEntry?.let { target ->
             val monoInk = MaterialTheme.colorScheme.onSurface
-            MenuBeside(target.uuid, rowAt[target.uuid], reached(target), onDismiss = { contextEntry = null }) {
+            MenuBeside(target.uuid, rowAt[target.uuid], !reached(target), onDismiss = { contextEntry = null }) {
                 SarvakMenuSurface(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                        // ساعت دقیق هر پیام؛ در خود گفتگو فقط میان دسته‌ها می‌آید
+                        Text(
+                            "${PersianDate.formatShortDate(target.createdAt)} · ${PersianDate.formatTime(target.createdAt)}", fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote,
+                            color = extra.mutedText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
                         if (target.isLocked) {
                             TimelineContextRow("باز کردن", Icons.Rounded.Lock, monoInk) { contextEntry = null; onOpenNoteEditor(target) }
                         } else if (target.mediaType == "image" || target.mediaType == "audio") {
@@ -935,11 +942,21 @@ private fun VoiceRecordingBar(seconds: Int, onCancel: () -> Unit, onStopAndSave:
     }
 }
 
-/** «پنجشنبه ۴ دی ۱۴۰۵» وسط صفحه، مثل جداکننده‌ی روزها در پیام‌رسان. */
+/** مثل آی‌مسیج: روز و ساعت وسط صفحه، میان دسته‌ی پیام‌ها. */
 @Composable
-private fun DayChip(day: Long, modifier: Modifier = Modifier, floating: Boolean = false) {
+private fun TimeMark(at: Long, withDay: Boolean) {
+    val color = LocalSarvakColors.current.mutedText
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(PersianDate.formatTime(at), fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = color)
+        if (withDay) Text(PersianDate.formatFullDay(at), fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, fontWeight = FontWeight.Medium, color = color)
+    }
+}
+
+/** روزی که هنگام ورق زدن بالای صفحه می‌ماند. */
+@Composable
+private fun DayChip(day: Long, modifier: Modifier = Modifier) {
     val extra = LocalSarvakColors.current
-    Surface(modifier, shape = CircleShape, color = if (floating) extra.cardBg else Color.Transparent, shadowElevation = if (floating) 4.dp else 0.dp) {
+    Surface(modifier, shape = CircleShape, color = extra.cardBg, shadowElevation = 4.dp) {
         Text(PersianDate.formatFullDay(day), fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, fontWeight = FontWeight.Medium, color = extra.mutedText, modifier = Modifier.padding(horizontal = 13.dp, vertical = 4.dp))
     }
 }
