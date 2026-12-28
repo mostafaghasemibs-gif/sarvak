@@ -1591,6 +1591,7 @@ fun SarvakMain(
             // لایه تایم‌لاین مخاطب با پارالاکس واقعی و Swipe-Back تعاملی 1:1
             CupertinoParallaxOverlay(
                 visible = isShowingTimeline,
+                edgeOwnsSwipe = true,
                 onDismissed = { closeTimeline() },
                 onProgressChange = { timelineProgress = it }
             ) { requestClose ->

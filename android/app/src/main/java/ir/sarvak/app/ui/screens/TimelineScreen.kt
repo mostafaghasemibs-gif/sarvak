@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Rect
+import ir.sarvak.app.ui.components.MenuBeside
 import ir.sarvak.app.ui.components.reached
 import ir.sarvak.app.ui.components.isChatCard
 import ir.sarvak.app.ui.components.chatPaper
@@ -310,6 +311,8 @@ fun TimelineScreen(
     var editingOkrEntry by remember { mutableStateOf<EntryEntity?>(null) }
     var editingEntry by remember { mutableStateOf<EntryEntity?>(null) }
     var contextEntry by remember { mutableStateOf<EntryEntity?>(null) }
+    // جای هر ردیف روی صفحه، تا منوی نگه‌داشتن کنار همان پیام باز شود
+    val rowAt = remember { HashMap<String, Rect>() }
     var attachOpen by remember { mutableStateOf(false) }
     var lightboxPath by remember { mutableStateOf<String?>(null) }
 
@@ -337,6 +340,7 @@ fun TimelineScreen(
     fun submitQuickNote() {
         val txt = compText.trim()
         if (txt.isEmpty()) return
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         onSending(txt, directSmsMode)
         onAddEntry(EntryType.NOTE, txt, null, null, null, 0, "", null, directSmsMode)
         compText = ""
@@ -564,7 +568,7 @@ fun TimelineScreen(
                                 SwipeRow(
                                     key = e.uuid,
                                     group = swipeGroup,
-                                    modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = spring(dampingRatio = 0.78f, stiffness = 260f, visibilityThreshold = IntOffset.VisibilityThreshold)).padding(bottom = if (e.uuid in lastOfGroup) 5.dp else 0.dp),
+                                    modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = spring(dampingRatio = 0.78f, stiffness = 260f, visibilityThreshold = IntOffset.VisibilityThreshold)).padding(bottom = if (e.uuid in lastOfGroup) 5.dp else 0.dp).onGloballyPositioned { rowAt[e.uuid] = it.boundsInRoot() },
                                     leading = if (e.isLocked) null else SwipeAction("پیامک", Icons.Rounded.Sms, extra.sms) { onSendEntrySms(currentEntry) },
                                     trailing = SwipeAction("حذف", Icons.Rounded.Delete, extra.red) { onDeleteEntry(currentEntry) }
                                 ) {
@@ -593,7 +597,8 @@ fun TimelineScreen(
                                                 else -> editingEntry = e
                                             }
                                         },
-                                        onOpenMenu = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); contextEntry = e }
+                                        // لرزش را خود حباب می‌دهد
+                                        onOpenMenu = { contextEntry = e }
                                     )
                                 }
                             }
@@ -672,12 +677,8 @@ fun TimelineScreen(
         // منوی Haptic Long-Press (تک‌رنگ و شیشه‌ای ۲۶dp مطابق روح طراحی اپل)
         contextEntry?.let { target ->
             val monoInk = MaterialTheme.colorScheme.onSurface
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { contextEntry = null },
-                contentAlignment = Alignment.Center
-            ) {
-                SarvakMenuSurface(modifier = Modifier.fillMaxWidth(0.78f)) {
+            MenuBeside(target.uuid, rowAt[target.uuid], reached(target), onDismiss = { contextEntry = null }) {
+                SarvakMenuSurface(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(vertical = 6.dp)) {
                         if (target.isLocked) {
                             TimelineContextRow("باز کردن", Icons.Rounded.Lock, monoInk) { contextEntry = null; onOpenNoteEditor(target) }
