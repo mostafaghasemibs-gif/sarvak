@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.components
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
@@ -97,9 +99,12 @@ fun ActionColumns(
 ) {
     val extra = LocalSarvakColors.current
     var expanded by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = 0.85f, stiffness = 380f)).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        columns.forEach { (lane, items) ->
-            Surface(color = extra.cardBg, shape = RoundedCornerShape(22.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
+    val scale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // با متن درشت، سه ستون کنار هم کلمه‌ها را از وسط می‌شکند
+        val stacked = maxWidth / scale < 285.dp
+        val card: @Composable (ActionLane, List<OverviewEntryItem>, Modifier) -> Unit = { lane, items, modifier ->
+            Surface(color = extra.cardBg, shape = RoundedCornerShape(22.dp), modifier = modifier) {
                 Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.padding(top = 6.dp).size(36.dp).clip(CircleShape).background(extra.noteSoft), contentAlignment = Alignment.Center) {
                         Icon(iconOf(lane), contentDescription = null, tint = extra.noteText, modifier = Modifier.size(21.dp))
@@ -115,7 +120,7 @@ fun ActionColumns(
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).iosPressClickable { expanded = !expanded }.padding(vertical = 8.dp)
                         )
                     }
-                    Spacer(Modifier.weight(1f).heightIn(min = 5.dp))
+                    Spacer(if (stacked) Modifier.height(5.dp) else Modifier.weight(1f).heightIn(min = 5.dp))
                     Box(
                         Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).iosPressClickable { onAdd(lane) }
                             .semantics { contentDescription = "اقدام در ${lane.label}" },
@@ -123,6 +128,12 @@ fun ActionColumns(
                     ) { Icon(Icons.Rounded.Add, contentDescription = null, tint = extra.noteText, modifier = Modifier.size(24.dp)) }
                 }
             }
+        }
+        val move = Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = 0.85f, stiffness = 380f))
+        if (stacked) Column(move, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            columns.forEach { (lane, items) -> card(lane, items, Modifier.fillMaxWidth()) }
+        } else Row(move.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            columns.forEach { (lane, items) -> card(lane, items, Modifier.weight(1f).fillMaxHeight()) }
         }
     }
 }
@@ -140,12 +151,21 @@ private fun ActionChip(item: OverviewEntryItem, now: Long, title: String, onOpen
     ) {
         // متن فارسی در ستون باریک باید از راست شروع شود و حرف اولش بریده نشود
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            if (ticked) TickCircleOnce(20.dp, Modifier.padding(bottom = 3.dp))
-            Text(title, fontSize = 13.5.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Clip, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            if (due != null) Text(
-                PersianDate.formatShortDate(due), fontSize = 12.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Clip, textAlign = TextAlign.Start,
-                fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal, color = if (late) extra.red else extra.mutedText, modifier = Modifier.fillMaxWidth()
-            )
+            Text(title, fontSize = 13.5.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Clip, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).clickable { onOutcome(item) }.semantics { contentDescription = "ثبت نتیجه" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (ticked) TickCircleOnce(22.dp) else TickCircle(false, 22.dp, closed = Outcomes.isUnfinished(item.entry))
+                }
+                val tone = if (late) extra.red else extra.mutedText
+                val weight = if (late) FontWeight.SemiBold else FontWeight.Normal
+                Column {
+                    Text(due?.let { PersianDate.formatShortDate(it) } ?: "بدون موعد", fontSize = 12.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Clip, fontWeight = weight, color = tone)
+                    if (due != null) Text(PersianDate.formatTime(due), fontSize = 12.sp, lineHeight = 17.sp, maxLines = 1, fontWeight = weight, color = tone)
+                }
+            }
             val sofar = Outcomes.label(item.entry)
             if (sofar.isNotEmpty() && !item.entry.hidden) Text(sofar, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Clip, textAlign = TextAlign.Start, color = extra.noteText, modifier = Modifier.fillMaxWidth())
             if (item.contactName.isNotBlank()) Text(item.contactName, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Clip, textAlign = TextAlign.Start, color = extra.mutedText, modifier = Modifier.fillMaxWidth())

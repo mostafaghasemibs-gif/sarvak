@@ -1,5 +1,6 @@
 package ir.sarvak.app.ui.navigation
 
+import androidx.compose.ui.unit.Density
 import ir.sarvak.app.util.SmsText
 import ir.sarvak.app.ui.components.SmsUi
 import ir.sarvak.app.ui.components.SmsHost
@@ -1461,6 +1462,9 @@ fun SarvakMain(
             )
 
             // کشوی شناور پایین (Liquid Glass) در همه تب‌ها برای دسترسی سریع بین مخاطبان و یادداشت‌ها
+            // مثل آیفون، نام‌های این نوار با متن درشت گوشی بزرگ نمی‌شوند تا بریده نشوند
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1f))) {
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1570,6 +1574,7 @@ fun SarvakMain(
                         )
                     }
                 }
+            }
             }
 
             }

@@ -186,6 +186,7 @@ private fun FollowHub(
     val extra = LocalSarvakColors.current
     val now = System.currentTimeMillis()
     val due = remember(items) { FollowFilter.entries.associateWith { FollowUps.dueCount(items, it, now) } }
+    val open = remember(items) { FollowFilter.entries.associateWith { FollowUps.openCount(items, it) } }
     val doneCount = remember(items) { FollowUps.done(items).size }
     val recents = remember(items) { FollowUps.recent(items) }
     var collapsed by rememberSaveable { mutableStateOf(false) }
@@ -209,7 +210,7 @@ private fun FollowHub(
                 HubCard {
                     FollowFilter.entries.forEachIndexed { i, f ->
                         if (i > 0) HubDivider()
-                        HubRow(iconOf(f), f.label, due.getValue(f)) { onSelect(f.name) }
+                        HubRow(iconOf(f), f.label, open.getValue(f)) { onSelect(f.name) }
                     }
                 }
             }
@@ -300,7 +301,8 @@ private fun FollowList(
                 ActionColumns(lanes, now, ::followTitle, onOpen = open, onOutcome = onCircle, onAdd = { onEditAction(ActionForm(null, it)) })
                 Spacer(Modifier.height(16.dp))
             }
-            groups.forEach { (label, rows) ->
+            // اقدام‌ها در ستون‌ها دیده می‌شوند؛ فهرست زیرش همان‌ها را دوباره نشان می‌داد
+            if (filter != FollowFilter.ACTION) groups.forEach { (label, rows) ->
                 if (label.isNotEmpty()) item(key = "h_$label") { Box(Modifier.animateItem()) { HubSectionHeader(label) } }
                 items(rows.size, key = { "f_${rows[it].entry.uuid}" }, contentType = { "follow" }) { i ->
                     FollowRow(rows[i], now, i == 0, i == rows.lastIndex, swipeGroup, Modifier.animateItem(), { open(rows[i]) }, onCircle, onDone)
