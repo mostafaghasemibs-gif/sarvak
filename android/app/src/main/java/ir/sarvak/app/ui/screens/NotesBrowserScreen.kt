@@ -24,8 +24,6 @@ import ir.sarvak.app.ui.components.HubSectionHeader
 import ir.sarvak.app.ui.components.HubTitle
 import ir.sarvak.app.ui.components.HubDivider
 import ir.sarvak.app.ui.components.HubCard
-import ir.sarvak.app.ui.components.HubQuietHeader
-import ir.sarvak.app.ui.components.HubRecentRow
 import ir.sarvak.app.ui.components.HubRow
 import ir.sarvak.app.ui.components.rowPressColor
 import ir.sarvak.app.ui.components.rememberSwipeGroup
@@ -85,7 +83,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -424,16 +421,7 @@ fun NotesBrowserScreen(
                         onOpenCloudSheet = onOpenCloudSheet,
                         onOpenContactsTab = onOpenContactsTab,
                         onOpenOverviewTab = onOpenOverviewTab,
-                        onOpenSettingsTab = onOpenSettingsTab,
-                        recentRow = { note, isFirst, isLast, group ->
-                            LazyGroupedNoteRow(
-                                note = note, isFirst = isFirst, isLast = isLast, isTrash = false, selectMode = false, selected = false,
-                                onToggleSelect = {}, onOpenNote = onOpenNote,
-                                onLongClickNote = { target, bounds -> peekAnchor = bounds; peekNote = target },
-                                onRestoreNote = {}, onDeleteForever = {}, swipeGroup = group,
-                                onTogglePin = onTogglePin, onDeleteNote = onDeleteNote, recent = true
-                            )
-                        }
+                        onOpenSettingsTab = onOpenSettingsTab
                     )
                 } else {
                     Box(modifier = Modifier.fillMaxSize().background(extra.groupedBg)) {
@@ -1093,18 +1081,13 @@ private fun FoldersHubContent(
     onOpenContactsTab: () -> Unit,
     onOpenOverviewTab: () -> Unit,
     onOpenSettingsTab: () -> Unit,
-    recentRow: @Composable (note: NoteWithMeta, isFirst: Boolean, isLast: Boolean, group: SwipeGroup) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extra = LocalSarvakColors.current
     val yellow = extra.note
     var tagsCollapsed by remember { mutableStateOf(false) }
 
-    val recents = remember(notes) {
-        notes.filter { it.entry.type == EntryType.NOTE }.sortedByDescending { it.entry.updatedAt }.take(8)
-    }
     val folderListState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val recentSwipe = rememberSwipeGroup(folderListState)
     LazyColumn(
         state = folderListState,
         modifier = modifier.fillMaxSize().background(extra.groupedBg),
@@ -1209,14 +1192,6 @@ private fun FoldersHubContent(
             Spacer(Modifier.height(18.dp))
         }
 
-        if (recents.isNotEmpty()) {
-            item(key = "recent_hdr") { HubQuietHeader("یادداشت‌های اخیر") }
-            items(recents.size, key = { "rn_${recents[it].entry.uuid}" }, contentType = { "note" }) { idx ->
-                recentRow(recents[idx], idx == 0, idx == recents.lastIndex, recentSwipe)
-            }
-            item(key = "recent_gap") { Spacer(Modifier.height(18.dp)) }
-        }
-
         // بخش باز/بسته‌شونده برچسب‌ها (FlowRow داخل کارت سفید ۲۱dp مطابق دقیق تصویر 5oloqr.png)
         if (allTags.isNotEmpty()) {
             item {
@@ -1301,8 +1276,7 @@ private fun LazyGroupedNoteRow(
     swipeGroup: SwipeGroup,
     onTogglePin: (EntryEntity) -> Unit,
     onDeleteNote: (EntryEntity) -> Unit,
-    modifier: Modifier = Modifier,
-    recent: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     val extra = LocalSarvakColors.current
     val current by rememberUpdatedState(note)
@@ -1322,16 +1296,6 @@ private fun LazyGroupedNoteRow(
         leading = if (canSwipe) SwipeAction(if (note.entry.isPinned) "لغو" else "سنجاق", Icons.Rounded.PushPin, extra.mediaOrange) { onTogglePin(current.entry) } else null,
         trailing = if (canSwipe) SwipeAction("حذف", Icons.Rounded.Delete, extra.red) { onDeleteNote(current.entry) } else null
     ) {
-        if (recent) {
-            val e = note.entry
-            val title = remember(e) { if (e.hidden) "یادداشت قفل‌شده" else RichNoteUtils.extractTitleAndPreview(e).first }
-            HubRecentRow(
-                title, PersianDate.formatShortDate(e.updatedAt),
-                onLongClick = { onLongClickNote(note, place[0]?.takeIf { it.isAttached }?.boundsInRoot()) }, onClick = { onOpenNote(e) }
-            ) { Icon(if (e.hidden) NotesGlyphs.Lock else NotesGlyphs.Note, contentDescription = null, tint = extra.mutedText, modifier = Modifier.size(19.dp)) }
-            if (!isLast) HorizontalDivider(thickness = 0.5.dp, color = extra.hairline, modifier = Modifier.align(Alignment.BottomCenter).padding(start = 52.dp))
-            return@SwipeRow
-        }
         AppleNoteListRow(
             note = note,
             isTrash = isTrash,

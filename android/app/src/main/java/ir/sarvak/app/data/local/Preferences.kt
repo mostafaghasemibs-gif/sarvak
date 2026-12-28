@@ -32,16 +32,6 @@ class Preferences(context: Context) {
         get() = prefs.getBoolean("onboarding_done", false)
         set(value) = prefs.edit().putBoolean("onboarding_done", value).apply()
 
-    /** آخرین تماس یا پیامکی که از داخل سروک شروع شده؛ فقط روی همین گوشی. */
-    var contactTouches: Map<String, Long>
-        get() = prefs.getString("contact_touches", "").orEmpty().split(';').mapNotNull { row ->
-            row.substringAfterLast('=', "").toLongOrNull()?.let { row.substringBeforeLast('=') to it }
-        }.toMap()
-        set(value) = prefs.edit().putString(
-            "contact_touches",
-            value.entries.sortedByDescending { it.value }.take(30).joinToString(";") { "${it.key}=${it.value}" }
-        ).apply()
-
     /** پیام‌رسانی که برای هر نفر انتخاب شده؛ فقط روی همین گوشی. */
     var chatChoices: Map<String, String>
         get() = prefs.getString("chat_choices", "").orEmpty().split(';').filter { '=' in it }

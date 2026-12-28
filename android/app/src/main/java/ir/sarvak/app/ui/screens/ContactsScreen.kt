@@ -4,7 +4,6 @@ import ir.sarvak.app.ui.theme.TypeSize
 import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.lazy.LazyRow
 import ir.sarvak.app.ui.components.PushPages
 import ir.sarvak.app.ui.components.imePaddingUnderCards
 import androidx.compose.material.icons.outlined.LockOpen
@@ -13,7 +12,6 @@ import ir.sarvak.app.ui.components.HubSectionHeader
 import ir.sarvak.app.ui.components.HubTitle
 import ir.sarvak.app.ui.components.HubDivider
 import ir.sarvak.app.ui.components.HubCard
-import ir.sarvak.app.ui.components.HubQuietHeader
 import ir.sarvak.app.ui.components.HubActionRow
 import ir.sarvak.app.ui.components.HubRow
 import ir.sarvak.app.ui.components.rowPressColor
@@ -211,7 +209,6 @@ private data class FolderRowItem(
 fun ContactsScreen(
     summaries: List<ContactSummary>,
     personTexts: Map<String, String> = emptyMap(),
-    contactTouches: Map<String, Long> = emptyMap(),
     customCategories: List<CustomContactCategory>,
     onCreateCustomCategory: (String, Int) -> String,
     onRenameCustomCategory: (key: String, newLabel: String, newColorIdx: Int) -> Unit = { _, _, _ -> },
@@ -271,10 +268,6 @@ fun ContactsScreen(
     LaunchedEffect(showPicking) { onSelectionModeChange(showPicking) }
     LaunchedEffect(activePage == null) { if (activePage == null) endSelecting() }
 
-    val recents = remember(summaries, contactTouches) {
-        summaries.map { it to maxOf(it.lastEntry?.createdAt ?: 0L, contactTouches[it.contact.uuid] ?: 0L) }
-            .filter { it.second > 0L }.sortedByDescending { it.second }.take(8)
-    }
     val categoryCounts = remember(summaries) {
         summaries.filter { it.contact.category.isNotBlank() }
             .groupingBy { it.contact.category }
@@ -529,10 +522,6 @@ fun ContactsScreen(
                                         HubActionRow(Icons.Outlined.Contacts, "آوردن از مخاطبین گوشی", "همه را یک‌جا اضافه می‌کند", onImportPhoneContacts)
                                     }
                                     Spacer(Modifier.height(10.dp))
-                                }
-                                // آخرین کسانی که با آن‌ها کاری ثبت، تماس یا پیامکی بوده: ردیف عکس‌ها، مثل سنجاق‌شده‌های پیام اپل
-                                if (recents.isNotEmpty()) item(key = "recent_strip") {
-                                    RecentPeople(recents.map { it.first }, onOpenContact) { peekContact = it }
                                 }
                                 // «همه» عدد ندارد؛ شمارش ته همان فهرست است
                                 item(key = "all_people") {
@@ -1132,31 +1121,6 @@ private val MEDIA_FILENAME_REGEX =
     Regex("^[A-Za-z0-9_.\\-]{8,}\\.(jpg|jpeg|png|webp|gif|m4a|mp3|ogg|wav|pdf)$", RegexOption.IGNORE_CASE)
 
 @OptIn(ExperimentalMaterial3Api::class)
-/** عکس‌های گرد آخرین ارتباط‌ها؛ لمس صفحه‌ی فرد و نگه داشتن گزینه‌هایش را باز می‌کند. */
-@Composable
-private fun RecentPeople(people: List<ContactSummary>, onOpen: (String) -> Unit, onHold: (ContactSummary) -> Unit) {
-    LazyRow(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp).semantics { contentDescription = "آخرین ارتباط‌ها" },
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        items(people.size, key = { "rc_${people[it].contact.uuid}" }) { i ->
-            val person = people[i]
-            Column(
-                Modifier.width(76.dp).clip(RoundedCornerShape(18.dp))
-                    .iosPressScale(pressedScale = 0.93f, onLongClick = { onHold(person) }) { onOpen(person.contact.uuid) }
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                ContactAvatar(name = person.contact.name, colorIndex = person.contact.avatarColor, size = 60.dp, photoUri = person.contact.avatarUri)
-                Text(
-                    person.contact.name, fontSize = TypeSize.footnote, lineHeight = TypeLine.footnote, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 6.dp).fillMaxWidth()
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun LazyGroupedContactRow(
     summary: ContactSummary,

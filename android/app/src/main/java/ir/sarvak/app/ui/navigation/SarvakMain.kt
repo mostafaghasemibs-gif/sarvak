@@ -286,7 +286,6 @@ fun SarvakMain(
     // پیامک
     var pendingSmsEntryUuid by remember { mutableStateOf<String?>(null) }
     var chatChoices by remember { mutableStateOf(repository.prefs.chatChoices) }
-    var contactTouches by remember { mutableStateOf(repository.prefs.contactTouches) }
     var awaitSmsReturn by remember { mutableStateOf(false) }
     var showSmsConfirmBanner by remember { mutableStateOf(false) }
 
@@ -364,14 +363,8 @@ fun SarvakMain(
 
     fun syncReminder(e: EntryEntity) = ReminderScheduler.sync(context, e)
 
-    fun touchContact(uuid: String) {
-        contactTouches = contactTouches + (uuid to System.currentTimeMillis())
-        repository.prefs.contactTouches = contactTouches
-    }
-
     fun openSms(contact: ContactEntity, entryUuid: String, body: String) {
         if (PhoneUtils.openSmsComposer(context, contact.phone, body)) {
-            touchContact(contact.uuid)
             pendingSmsEntryUuid = entryUuid
             awaitSmsReturn = true
             showSmsConfirmBanner = false
@@ -1103,7 +1096,6 @@ fun SarvakMain(
                             navigationEnabled = currentTab == MainTab.CONTACTS && !isShowingTimeline && !isShowingNoteEditor,
                             summaries = summaries,
                             personTexts = personTexts,
-                            contactTouches = contactTouches,
                             customCategories = customCategories,
                             onCreateCustomCategory = { label, colorIdx ->
                                 val key = "custom_${System.currentTimeMillis()}"
@@ -1703,7 +1695,6 @@ fun SarvakMain(
                             chatChoices = chatChoices + (currentContact.uuid to channel.name)
                             repository.prefs.chatChoices = chatChoices
                         }
-                        touchContact(currentContact.uuid)
                     },
                     onSaveMeeting = { existing, draft -> saveMeeting(existing, draft.copy(contact = currentContact)) },
                     onSendEntrySms = { entry -> askSms(currentContact, entry) },
