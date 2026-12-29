@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -62,6 +60,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -132,6 +133,18 @@ fun chatPaper(): Color = if (isNight()) Color.Black else Color.White
 @Composable
 fun chatGrey(): Color = if (isNight()) Color(0xFF26252A) else Color(0xFFE9E9EB)
 
+/** کارت پیامک‌شده: همان آبی حباب پیام، ولی کم‌رنگ؛ تا رنگ نشان‌ها، وضعیت و موعد روی آن خوانا بماند. */
+@Composable
+fun chatBlue(): Color = if (isNight()) Color(0xFF12355E) else Color(0xFFD6E8FF)
+
+@Composable
+private fun cardInk(sent: Boolean): BubbleInk {
+    val ink = inkOf(false)
+    if (!sent) return ink
+    return if (isNight()) BubbleInk(ink.text, Color(0xFFB4C6DC), Color(0xFF8CC4FF), ink.accent, Color(0xFFFF9A93))
+    else BubbleInk(ink.text, Color(0xFF465A73), Color(0xFF0056B8), ink.accent, Color(0xFFB3170E))
+}
+
 @Composable
 private fun inkOf(sent: Boolean): BubbleInk {
     val extra = LocalSarvakColors.current
@@ -179,7 +192,7 @@ fun isChatCard(e: EntryEntity): Boolean = !e.isLocked && e.mediaType != "image" 
 /**
  * یک ردیف گفتگو. [last] یعنی آخرین حباب از یک دسته‌ی پشت سر هم؛ دنباله فقط کنار آن می‌آید.
  * مثل آی‌مسیج کنار حباب نه عکس هست و نه ساعت؛ ساعت وسط صفحه، میان دسته‌ها نوشته می‌شود.
- * زیر هر پیامک دو تیک آبی می‌آید؛ تا کاربر فرستادنش را تأیید نکرده، یک تیک خاکستری. [receipt] نوشته‌ی ریز کنار تیک است.
+ * [receipt] نوشته‌ی ریز زیر آخرین پیامک است.
  */
 @Composable
 fun ChatRow(
@@ -196,14 +209,7 @@ fun ChatRow(
             if (isChatCard(entry)) KindCard(entry, contact, sent, touch, onToggleDone, onToggleSubtask)
             else Bubble(entry, sent, last, touch, isPlayingVoice, voiceProgress, onToggleVoicePlay, onOpenImage, onOpenMenu)
         }
-        if (sent) Row(Modifier.padding(start = 10.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            val sure = entry.smsStatus == SmsStatus.SENT
-            Icon(
-                if (sure) Icons.Rounded.DoneAll else Icons.Rounded.Check, contentDescription = if (sure) "پیامک شد" else "هنوز تأیید نشده",
-                tint = if (sure) extra.link else extra.mutedText, modifier = Modifier.size(17.dp)
-            )
-            if (receipt != null) Text(receipt, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
-        }
+        if (receipt != null) Text(receipt, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText, modifier = Modifier.padding(start = 10.dp, top = 2.dp))
     }
 }
 
@@ -307,17 +313,21 @@ private fun Subtasks(entry: EntryEntity, ink: BubbleInk, onToggle: (String) -> U
 
 /**
  * اقدام، جلسه، معامله، بازخورد و OKR: همه یک قالب دارند. نشان در سمت راست می‌گوید این چیست، نوشته کنار آن می‌آید.
- * زمینه مثل کارت‌های آی‌مسیج همیشه خنثی است؛ پیامک‌شده‌ها فقط سمت چپ می‌نشینند.
+ * پیامک‌شده سمت چپ می‌نشیند، آبی کم‌رنگ است و مثل حباب پیام دنباله دارد؛ بقیه خاکستری و بی‌دنباله‌اند.
  */
 @Composable
 private fun KindCard(entry: EntryEntity, contact: ContactEntity, sent: Boolean, touch: Modifier, onToggleDone: () -> Unit, onToggleSubtask: (String) -> Unit) {
-    val ink = inkOf(false)
+    val ink = cardInk(sent)
+    val shape = remember(sent) { if (sent) BubbleShape(right = false, tail = true) else RoundedCornerShape(CORNER) }
     val lines = remember(entry.content) { linesOf(entry) }
     val text = lines.joinToString("\n")
     val details = detailsOf(entry, contact.name)
-    Box(Modifier.padding(start = if (sent) TAIL else 0.dp, end = if (sent) 0.dp else TAIL).landing(entry.uuid)) {
+    Box(Modifier.padding(end = if (sent) 0.dp else TAIL).landing(entry.uuid)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Column(Modifier.width(284.dp).bubbleFill(RoundedCornerShape(CORNER), false, chatGrey()).then(touch).padding(12.dp)) {
+            Column(
+                Modifier.width(if (sent) 284.dp + TAIL else 284.dp).bubbleFill(shape, false, if (sent) chatBlue() else chatGrey()).then(touch)
+                    .then(if (sent) Modifier.semantics { stateDescription = "پیامک شد" } else Modifier).absolutePadding(left = if (sent) TAIL else 0.dp).padding(12.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     KindTile(entry, onToggleDone)
                     Column(Modifier.weight(1f)) {

@@ -589,7 +589,7 @@ fun TimelineScreen(
                                 ) {
                                     ChatRow(
                                         entry = e, contact = contact, last = e.uuid in lastOfGroup,
-                                        receipt = if (e.uuid != lastSms?.uuid || e.smsStatus == SmsStatus.SENT) null else "در برنامه‌ی پیامک باز شد",
+                                        receipt = if (e.uuid != lastSms?.uuid) null else if (e.smsStatus == SmsStatus.SENT) "پیامک شد" else "در برنامه‌ی پیامک باز شد",
                                         isPlayingVoice = playingUuid == e.uuid,
                                         voiceProgress = if (playingUuid == e.uuid) playProgress else 0f,
                                         onToggleVoicePlay = {
