@@ -523,16 +523,11 @@ fun NoteEditorScreen(
         pendingFocusCursor = cursor
     }
 
-    /** نوشتن درست زیر یک نقاشی: اول نوشته‌ی بعدی، و اگر نبود یک خط تازه. */
-    fun writeUnder(drawing: String) {
-        val idx = blocks.indexOfFirst { it.id == drawing }
-        if (idx < 0) return
-        val next = blocks.drop(idx + 1).firstOrNull { !it.isOverlay }
-        if (next != null && !next.type.isObject) return writeIn(next, 0)
-        val line = RichBlock(type = RichBlockType.BODY, text = "")
-        blocks = blocks.toMutableList().apply { add(idx + 1, line) }
-        writeIn(line, 0)
-    }
+    val fit = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 393f).coerceIn(0.92f, 1.08f)
+    val scale = textSize.scale * fit
+
+    /** بلندی یک خط نوشته با فاصله‌اش، در کاغذ ۱۰۰۰تایی. */
+    fun inkLine(b: RichBlock): Int = with(density) { (AppTypography.block(b.type, scale).lineHeight.toPx() * inkUnit()).roundToInt() }
 
     /** لمس جای خالی پایین یادداشت. [y] به پیکسل، از بالای همین برگه. */
     fun writeAtEnd(y: Float) {
@@ -554,6 +549,14 @@ fun NoteEditorScreen(
         showAttachSheet = false
         beforeInk = blocks
         inking = true
+    }
+
+    /** لمس نقاشی: روی شکل، قلم؛ در جای خالی بالا، پایین یا میان شکل‌ها، نوشتن همان‌جا. */
+    fun touchDrawing(id: String, y: Int) {
+        val body = RichBlock(type = RichBlockType.BODY)
+        val (list, line) = InkLayer.writeAt(blocks, id, y, inkLine(body), inkGap(body)) ?: return openInk()
+        if (list != blocks) { pushUndoSnapshot(blocks); blocks = list; saveTick++ }
+        list.firstOrNull { it.id == line }?.let { writeIn(it, 0) }
     }
 
     var liftedInk by remember(entry.uuid) { mutableStateOf<Set<InkKey>>(emptySet()) }
@@ -755,8 +758,6 @@ fun NoteEditorScreen(
     val activeSel = focusedBlock?.let { selectionMap[it.id] ?: TextRange(it.text.length) } ?: TextRange.Zero
     val folderName = folders.firstOrNull { it.uuid == folderUuid }?.name
     // اندازه‌ها از ضبط صفحه‌ی Notes: متن ۱۷، فاصله‌ی خط ۲۸ و حاشیه‌ی ۲۴ روی صفحه‌ی ۳۹۳؛ روی گوشی‌های دیگر نسبت حفظ می‌شود
-    val fit = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 393f).coerceIn(0.92f, 1.08f)
-    val scale = textSize.scale * fit
 
     BackHandler {
         if (showMenu) {
@@ -918,9 +919,7 @@ fun NoteEditorScreen(
                         block,
                         Modifier.zIndex(1f).spot(block.id).semantics { contentDescription = "دست‌نوشته" }.then(
                             if (block.isOverlay) Modifier else Modifier.semantics { onClick { openInk(); true } }.pointerInput(block.id, block.ink) {
-                                // روی خود شکل: قلم؛ درست زیر لبه‌ی پایینش: نوشتن
-                                val low = Ink.bottom(Ink.decode(block.ink)) - Ink.MARGIN / 3
-                                detectTapGestures { at -> if (at.y * Ink.WIDTH / size.width > low) writeUnder(block.id) else openInk() }
+                                detectTapGestures { at -> touchDrawing(block.id, (at.y * Ink.WIDTH / size.width).roundToInt()) }
                             }
                         ),
                         hidden = liftedInk
@@ -1081,7 +1080,7 @@ fun NoteEditorScreen(
                                                 val updatedCur = RichDocumentEngine.applyTextEdit(block, beforeNew, activeTypingStyles)
                                                 val tmp = blocks.toMutableList().apply { set(idx, updatedCur) }
                                                 val (splitList, target) = RichDocumentEngine.splitBlockOnEnter(tmp, idx, nlIdx)
-                                                blocks = InkLayer.afterSplit(splitList, target.first)
+                                                blocks = InkLayer.hold(InkLayer.afterSplit(splitList, target.first), target.first + 1, inkLine(updatedCur) + inkGap(updatedCur))
                                                 val targetBlock = splitList.getOrNull(target.first)
                                                 if (targetBlock != null) {
                                                     pendingFocusId = targetBlock.id
@@ -1151,7 +1150,7 @@ fun NoteEditorScreen(
                                             ) {
                                                 pushUndoSnapshot(blocks)
                                                 val (mergedList, target) = InkLayer.beforeMerge(blocks, idx).let { (list, at) -> RichDocumentEngine.mergeWithPreviousOnBackspace(list, at) }
-                                                blocks = mergedList
+                                                blocks = if (mergedList.size < blocks.size && !blocks[idx - 1].type.isObject) InkLayer.hold(mergedList, target.first + 1, -inkLine(block) - inkGap(block)) else mergedList
                                                 val targetBlock = mergedList.getOrNull(target.first)
                                                 if (targetBlock != null) {
                                                     pendingFocusId = targetBlock.id
@@ -1568,6 +1567,7 @@ fun NoteEditorScreen(
         page = inkPage, canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty(), onUndo = ::performUndo, onRedo = ::performRedo,
         onFull = { android.widget.Toast.makeText(context, "این یادداشت از دست‌نوشته پر شد؛ ادامه را در یادداشت تازه بنویسید.", android.widget.Toast.LENGTH_LONG).show() },
         onClose = {
+            blocks = InkLayer.settle(blocks, ::inkGap, ::inkSpan)
             onSave(buildCurrentEntry()); inking = false; explicitEditing = false
             // چک‌لیست و مانند آن بعد از نقاشی زیر آن بیاید، نه بالای آن
             val drawn = blocks.indexOfLast { it.type == RichBlockType.DRAWING && !it.isOverlay }
