@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,11 +45,7 @@ import ir.sarvak.app.data.model.UserProfile
 import ir.sarvak.app.ui.theme.LocalSarvakColors
 import ir.sarvak.app.ui.theme.TypeLine
 import ir.sarvak.app.ui.theme.TypeSize
-import ir.sarvak.app.util.MediaUtils
 import ir.sarvak.app.util.PersianDate
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** ردیف حساب در تنظیمات: تصویر، اسم و زیر آن موبایل. لمسش کارت کوچک ویرایش را باز می‌کند. */
 @Composable
@@ -108,15 +103,13 @@ private fun MyPhoto(path: String, size: Dp) {
 private fun ProfileCard(name: String, photo: String, onDismiss: () -> Unit, onSave: (name: String, photo: String) -> Unit) {
     val extra = LocalSarvakColors.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf(name) }
     var picture by remember { mutableStateOf(photo) }
+    var cropping by remember { mutableStateOf<android.net.Uri?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            val saved = withContext(Dispatchers.IO) { MediaUtils.saveCompressedImage(context, uri) }
-            if (saved != null) picture = saved.second.absolutePath else Toast.makeText(context, "این عکس باز نشد.", Toast.LENGTH_SHORT).show()
-        }
+        if (uri != null) cropping = uri
     }
+    cropping?.let { uri -> PhotoCropper(uri, onCancel = { cropping = null }) { picture = it; cropping = null } }
     fun leave() { if (text.trim() == name && picture == photo) onDismiss() else onSave(text.trim(), picture) }
     GlassCard(onLeave = { leave() }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {

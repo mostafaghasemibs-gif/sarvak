@@ -81,26 +81,6 @@ fun SarvakDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content:
     ) { content() }
 }
 
-/** نوار «حذف شد · واگرد». */
-@Composable
-fun UndoBar(message: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        color = Color(0xFF2C2C2E),
-        shape = RoundedCornerShape(999.dp),
-        shadowElevation = 10.dp,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 20.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(message, color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = onUndo) { Text("واگرد", color = Color(0xFFFFD60A)) }
-        }
-    }
-}
-
 @Composable
 fun ConfirmDeleteDialog(title: String, message: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val extra = LocalSarvakColors.current

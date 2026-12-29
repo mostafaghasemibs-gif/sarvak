@@ -33,6 +33,58 @@ object MediaUtils {
         return uri to file
     }
 
+    /** عکس گالری، سبک و راست‌ایستاده، برای نشان دادن و برش. */
+    fun openPhoto(context: Context, uri: Uri, maxDim: Int = 2048): Bitmap? = try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxDim) sample *= 2
+        val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+        // دوربین بیشتر گوشی‌ها عکس را خوابیده ذخیره و جهتش را جدا می‌نویسد
+        val turn = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) }
+        }.getOrNull() ?: 1
+        bitmap?.let { upright(it, turn) }
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
+    }
+
+    private fun upright(bitmap: Bitmap, orientation: Int): Bitmap {
+        val m = android.graphics.Matrix()
+        when (orientation) {
+            2 -> m.postScale(-1f, 1f)
+            3 -> m.postRotate(180f)
+            4 -> m.postScale(1f, -1f)
+            5 -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+            6 -> m.postRotate(90f)
+            7 -> { m.postRotate(-90f); m.postScale(-1f, 1f) }
+            8 -> m.postRotate(-90f)
+            else -> return bitmap
+        }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, m, true)
+    }
+
+    /** مربع انتخاب‌شده (چپ، بالا، ضلع) در یک پرونده‌ی تازه؛ عکس اصلی گالری دست نمی‌خورد. */
+    fun saveSquare(context: Context, photo: Bitmap, square: Triple<Int, Int, Int>, maxSide: Int = 800): String? = try {
+        val (left, top, side) = square
+        val out = minOf(side, maxSide)
+        val cut = Bitmap.createBitmap(out, out, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(cut).apply {
+            drawColor(android.graphics.Color.WHITE)
+            drawBitmap(photo, android.graphics.Rect(left, top, left + side, top + side), android.graphics.Rect(0, 0, out, out), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        }
+        val file = File(mediaDir(context), "img_${UUID.randomUUID()}.jpg")
+        val written = FileOutputStream(file).use { cut.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        cut.recycle()
+        if (written) file.absolutePath else { file.delete(); null }
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
+    }
+
     /**
      * کپی و فشرده‌سازی هوشمند عکس برای حجم مناسب روی اینترنت موبایل ایران
      */
