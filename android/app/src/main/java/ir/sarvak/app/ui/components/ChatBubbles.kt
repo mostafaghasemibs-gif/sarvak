@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -177,7 +179,7 @@ fun isChatCard(e: EntryEntity): Boolean = !e.isLocked && e.mediaType != "image" 
 /**
  * یک ردیف گفتگو. [last] یعنی آخرین حباب از یک دسته‌ی پشت سر هم؛ دنباله فقط کنار آن می‌آید.
  * مثل آی‌مسیج کنار حباب نه عکس هست و نه ساعت؛ ساعت وسط صفحه، میان دسته‌ها نوشته می‌شود.
- * [receipt] نوشته‌ی ریز زیر آخرین پیامک است.
+ * زیر هر پیامک دو تیک آبی می‌آید؛ تا کاربر فرستادنش را تأیید نکرده، یک تیک خاکستری. [receipt] نوشته‌ی ریز کنار تیک است.
  */
 @Composable
 fun ChatRow(
@@ -194,7 +196,14 @@ fun ChatRow(
             if (isChatCard(entry)) KindCard(entry, contact, sent, touch, onToggleDone, onToggleSubtask)
             else Bubble(entry, sent, last, touch, isPlayingVoice, voiceProgress, onToggleVoicePlay, onOpenImage, onOpenMenu)
         }
-        if (receipt != null) Text(receipt, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText, modifier = Modifier.padding(start = 10.dp, top = 2.dp))
+        if (sent) Row(Modifier.padding(start = 10.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            val sure = entry.smsStatus == SmsStatus.SENT
+            Icon(
+                if (sure) Icons.Rounded.DoneAll else Icons.Rounded.Check, contentDescription = if (sure) "پیامک شد" else "هنوز تأیید نشده",
+                tint = if (sure) extra.link else extra.mutedText, modifier = Modifier.size(17.dp)
+            )
+            if (receipt != null) Text(receipt, fontSize = TypeSize.caption1, lineHeight = TypeLine.caption1, color = extra.mutedText)
+        }
     }
 }
 
