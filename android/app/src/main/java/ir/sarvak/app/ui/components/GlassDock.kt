@@ -1,5 +1,6 @@
 package ir.sarvak.app.ui.components
 
+import androidx.compose.material.icons.rounded.GraphicEq
 import ir.sarvak.app.ui.theme.TypeSize
 import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.animation.AnimatedContent
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.HorizontalDivider
@@ -85,7 +85,7 @@ fun AttachMenu(onCamera: () -> Unit, onGallery: () -> Unit, onRecord: () -> Unit
         AttachMenuRow(Icons.Outlined.PhotoCamera, "گرفتن عکس", onCamera)
         AttachMenuRow(Icons.Outlined.PhotoLibrary, "انتخاب از گالری", onGallery)
         HorizontalDivider(thickness = 0.5.dp, color = LocalSarvakColors.current.hairline, modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp))
-        AttachMenuRow(Icons.Outlined.Mic, "ضبط صدا", onRecord)
+        AttachMenuRow(Icons.Rounded.GraphicEq, "ضبط صدا", onRecord)
     }
 }
 

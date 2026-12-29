@@ -1,5 +1,6 @@
 package ir.sarvak.app.ui.navigation
 
+import ir.sarvak.app.ui.components.MicAccess
 import ir.sarvak.app.util.plainError
 import ir.sarvak.app.ui.components.CloudLink
 import androidx.compose.ui.unit.Density
@@ -700,6 +701,8 @@ fun SarvakMain(
             }
         }
     }
+
+    androidx.compose.runtime.SideEffect { MicAccess.ask = ::withMic }
 
     fun startVoice(forEditor: Boolean) {
         voiceTargetIsEditor = forEditor

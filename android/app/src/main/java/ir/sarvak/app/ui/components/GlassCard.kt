@@ -109,6 +109,8 @@ private class GlassEntry(leave: () -> Unit, content: @Composable ColumnScope.() 
     /** آخرین نشستنِ پیش از این کارت؛ تا به جای کارت قبلی پرواز نکند. */
     var stampBefore = 0L
     var leaving by mutableStateOf(false)
+    /** نوشتن با صدا در همین کارت؛ [GlassFrame] آن را می‌سازد. */
+    var voice by mutableStateOf<VoiceTyping?>(null)
 }
 
 private val LocalGlassCard = compositionLocalOf<GlassEntry?> { null }
@@ -182,7 +184,12 @@ private fun GlassFrame(card: GlassEntry) {
         } else gone.animateTo(1f, tween(150))
         openCards.remove(card)
     }
-    BackHandler(enabled = !card.leaving) { card.leave() }
+    val voice = rememberVoiceTyping()
+    SideEffect { card.voice = voice }
+    LaunchedEffect(card.leaving) { if (card.leaving) voice.cancel() }
+    // وسط حرف زدن، بازگشت و لمس بیرون فقط حرف را تمام می‌کنند تا چیزی از گفته‌ها گم نشود
+    fun step() { if (voice.active) voice.finish() else card.leave() }
+    BackHandler(enabled = !card.leaving) { step() }
     // کارتی که راه افتاده، با بسته شدن کیبورد جابه‌جا نمی‌شود
     val keyboardNow = WindowInsets.ime
     val steady = remember(keyboardNow) {
@@ -197,7 +204,7 @@ private fun GlassFrame(card: GlassEntry) {
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = enter.value.coerceIn(0f, 1f) * if (card.sent && card.leaving) 1f else 1f - gone.value }.then(if (card.leaving) Modifier.clearAndSetSemantics { } else Modifier)) {
         // پرده کنار کارت است نه دور آن، تا صفحه‌خوان کارت را یک دکمه‌ی بزرگ نبیند
         if (card.leaving) { if (card.sent) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - (gone.value * 1.6f).coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.28f))) }
-        else Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)).clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "بستن") { card.leave() })
+        else Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)).clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "بستن") { step() })
         Box(Modifier.fillMaxSize().systemBarsPadding().windowInsetsPadding(steady).padding(horizontal = 24.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
             LiquidGlassSurface(
                 shape = RoundedCornerShape(30.dp), elevation = 18.dp, alphaLight = 1f, alphaDark = 1f,
@@ -221,7 +228,14 @@ private fun GlassFrame(card: GlassEntry) {
                 Column(
                     Modifier.fillMaxWidth().graphicsLayer { if (card.leaving && card.sent) alpha = (1f - gone.value * 2.4f).coerceIn(0f, 1f) }.animateContentSize(tween(180)).verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, LocalGlassCard provides card) { card.content(this) } }
+                ) {
+                    val speaking = voice.active
+                    Column(
+                        Modifier.fillMaxWidth().then(if (speaking) Modifier.graphicsLayer { alpha = 0.45f }.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } } else Modifier),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, LocalGlassCard provides card) { card.content(this) } }
+                    if (speaking) DictationBar(voice.dictation, onCancel = { voice.cancel() }, onDone = { voice.finish() })
+                }
                 // کارتِ در راه دیگر لمس نمی‌شود تا چیزی دو بار ثبت نشود
                 if (card.leaving) Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } })
             }
@@ -248,20 +262,41 @@ fun CardField(
     value: String, hint: String, desc: String, modifier: Modifier = Modifier, big: Boolean = false, maxLines: Int = 1, autofocus: Boolean = false,
     keyboard: KeyboardType = KeyboardType.Text, onDone: (() -> Unit)? = null, onChange: (String) -> Unit
 ) {
+    // هر جا که متن بلند نوشته می‌شود، می‌توان به‌جای نوشتن حرف زد
+    val voice = LocalGlassCard.current?.voice?.takeIf { maxLines > 1 }
+    val written by rememberUpdatedState(value)
+    val write by rememberUpdatedState(onChange)
     val extra = LocalSarvakColors.current
     val controller = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (autofocus) { withFrameNanos { }; runCatching { focus.requestFocus() }; controller?.show() } }
     val size = if (big) TypeSize.heading2 else TypeSize.body
-    Box(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        if (value.isEmpty()) Text(hint, fontSize = size, lineHeight = size * 1.5f, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
-        BasicTextField(
-            value = value, onValueChange = onChange, singleLine = maxLines == 1, maxLines = maxLines,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = size, lineHeight = size * 1.5f, color = MaterialTheme.colorScheme.onSurface),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default),
-            keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-            cursorBrush = SolidColor(extra.cursor), modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = desc }
-        )
+    Row(modifier.fillMaxWidth().padding(start = 4.dp, end = if (voice == null) 4.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) Text(hint, fontSize = size, lineHeight = size * 1.5f, maxLines = 1, overflow = TextOverflow.Ellipsis, color = extra.mutedText)
+            BasicTextField(
+                value = value, onValueChange = onChange, singleLine = maxLines == 1, maxLines = maxLines,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = size, lineHeight = size * 1.5f, color = MaterialTheme.colorScheme.onSurface),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default),
+                keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
+                cursorBrush = SolidColor(extra.cursor), modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = desc }
+            )
+        }
+        if (voice != null) VoiceButton {
+            focusManager.clearFocus()
+            controller?.hide()
+            voice.start { write(withSpoken(written, it)) }
+        }
+    }
+}
+
+/** میکروفون کنار جای نوشتن: حرف بزنید، نوشته می‌شود. */
+@Composable
+private fun VoiceButton(onClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Box(Modifier.size(44.dp).iosPressScale(pressedScale = 1.1f) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onClick() }, contentAlignment = Alignment.Center) {
+        Icon(NotesGlyphs.Mic, contentDescription = "نوشتن با صدا", tint = LocalSarvakColors.current.mutedText, modifier = Modifier.size(23.dp))
     }
 }
 
@@ -335,6 +370,8 @@ fun TimeStep(at: Long, onChange: (Long) -> Unit) {
 @Composable
 fun CardTools(enabled: Boolean, onDone: () -> Unit, label: String? = null, tools: @Composable RowScope.() -> Unit) {
     val extra = LocalSarvakColors.current
+    // هنگام حرف زدن، نوار صدا جای این ردیف را می‌گیرد
+    if (LocalGlassCard.current?.voice?.active == true) return
     val haptics = LocalHapticFeedback.current
     val send = rememberCardSend()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

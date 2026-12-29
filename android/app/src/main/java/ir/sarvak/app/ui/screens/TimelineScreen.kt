@@ -1,5 +1,9 @@
 package ir.sarvak.app.ui.screens
 
+import androidx.activity.compose.BackHandler
+import ir.sarvak.app.ui.components.withSpoken
+import ir.sarvak.app.ui.components.DictationBar
+import ir.sarvak.app.ui.components.rememberVoiceTyping
 import ir.sarvak.app.ui.theme.TypeSize
 import ir.sarvak.app.ui.theme.TypeLine
 import androidx.compose.ui.draw.drawBehind
@@ -303,6 +307,8 @@ fun TimelineScreen(
     // متن نیمه‌کاره‌ی هر فرد برای خودش می‌ماند، حتی اگر از اعلان به صفحه‌ی کس دیگری برویم
     val drafts = remember { mutableMapOf<String, String>() }
     var compText by remember(contact.uuid) { mutableStateOf(drafts[contact.uuid].orEmpty()) }
+    val voice = rememberVoiceTyping()
+    BackHandler(enabled = voice.active) { voice.finish() }
     LaunchedEffect(contact.uuid, compText) { drafts[contact.uuid] = compText }
     var directSmsMode by remember { mutableStateOf(false) }
 
@@ -654,6 +660,8 @@ fun TimelineScreen(
                     onRecord = { attachOpen = false; onStartVoiceRecord() }
                 ) else if (isRecordingVoice) {
                     VoiceRecordingBar(seconds = recordingSeconds, onCancel = onCancelVoiceRecord, onStopAndSave = onStopVoiceAndSave)
+                } else if (voice.active) {
+                    DictationBar(voice.dictation, onCancel = { voice.cancel() }, onDone = { voice.finish() })
                 } else Row(Modifier.fillMaxWidth().padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
                     val ink = MaterialTheme.colorScheme.onSurface
                     DockButton(Icons.Rounded.Add, "افزودن", ink) { keyboard?.hide(); createMenuOpen = true }
@@ -666,15 +674,19 @@ fun TimelineScreen(
                             modifier = Modifier.fillMaxWidth().focusRequester(noteFocus).onGloballyPositioned { fieldAt[0] = it.boundsInRoot() }
                         )
                     }
-                    // با شروع نوشتن، گیره و میکروفون جمع می‌شوند و دکمه‌ی فرستادن جایشان می‌آید
+                    // با شروع نوشتن، گیره جمع می‌شود و دکمه‌ی فرستادن می‌آید؛ میکروفون می‌ماند تا بشود ادامه را هم گفت
                     AnimatedVisibility(
                         visible = compText.isEmpty() && !directSmsMode,
                         enter = expandHorizontally(spring(dampingRatio = 0.90f, stiffness = 420f), expandFrom = Alignment.End) + scaleIn(spring(0.85f, 420f), initialScale = 0.5f) + fadeIn(tween(160)),
                         exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 480f), shrinkTowards = Alignment.End) + scaleOut(tween(150), targetScale = 0.5f) + fadeOut(tween(110))
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            DockButton(NotesGlyphs.Clip, "پیوست", ink) { keyboard?.hide(); attachOpen = true }
-                            DockButton(Icons.Outlined.Mic, "ضبط صدا", ink) { onStartVoiceRecord() }
+                        Box(Modifier.padding(end = 8.dp)) { DockButton(NotesGlyphs.Clip, "پیوست", ink) { keyboard?.hide(); attachOpen = true } }
+                    }
+                    if (!directSmsMode || compText.isBlank()) Box(Modifier.padding(end = if (directSmsMode || compText.isNotBlank()) 8.dp else 0.dp)) {
+                        DockButton(Icons.Outlined.Mic, "نوشتن با صدا", ink) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            keyboard?.hide()
+                            voice.start { compText = withSpoken(compText, it) }
                         }
                     }
                     if (directSmsMode) DockButton(Icons.Rounded.Sms, "لغو پیامک", extra.sms) { directSmsMode = false }

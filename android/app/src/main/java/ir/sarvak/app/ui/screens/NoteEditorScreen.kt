@@ -1,5 +1,7 @@
 package ir.sarvak.app.ui.screens
 
+import ir.sarvak.app.ui.components.voiceProblem
+import ir.sarvak.app.ui.components.DictationBar
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -717,12 +719,7 @@ fun NoteEditorScreen(
         dictation.start({ dictationSpot = dictationSpot?.copy(text = it) }) { problem ->
             val heard = dictationSpot?.text?.isNotBlank() == true
             closeDictation(keep = true)
-            val message = when {
-                problem == Dictation.Problem.MIC -> "میکروفون در دسترس نیست. شاید برنامه‌ی دیگری از آن استفاده می‌کند."
-                problem == Dictation.Problem.ENGINE -> "نوشتن با صدا روی این گوشی کار نکرد."
-                !heard -> "صدایی شنیده نشد."
-                else -> null
-            }
+            val message = voiceProblem(problem, heard)
             if (message != null) android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
@@ -1804,66 +1801,6 @@ private fun AttachRow(icon: ImageVector, label: String, tint: Color, onClick: ()
 
 /** جایی که حرف‌ها نوشته می‌شوند: پاراگراف پیش از شروع، متن دو طرف مکان‌نما و کل یادداشت برای «لغو». */
 private data class DictationSpot(val block: RichBlock, val before: String, val after: String, val original: List<RichBlock>, val text: String = "")
-
-/** هنگام حرف زدن فقط موج صدا و زمان دیده می‌شود؛ ✕ لغو می‌کند و فلش آن را به متن تبدیل می‌کند. */
-@Composable
-private fun DictationBar(dictation: Dictation, onCancel: () -> Unit, onDone: () -> Unit) {
-    val extra = LocalSarvakColors.current
-    val listening = dictation.phase == Dictation.Phase.LISTENING
-    val onYellow = if (extra.groupedBg == Color.Black) Color.Black else Color.White
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).iosPressScale(pressedScale = 0.92f, onClick = onCancel), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(42.dp).background(extra.mutedText.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(NotesGlyphs.Close, contentDescription = "لغو نوشتن با صدا", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
-                }
-            }
-            androidx.compose.animation.Crossfade(listening, Modifier.weight(1f).padding(horizontal = 8.dp), tween(220), label = "dictation") { on ->
-                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (on) Arrangement.spacedBy(10.dp) else Arrangement.Center) {
-                    if (on) {
-                        val seconds = dictation.ticks / 10
-                        Text(
-                            MediaUtils.formatDuration(seconds * 1000), fontSize = TypeSize.secondary, lineHeight = TypeLine.secondary, maxLines = 1, softWrap = false,
-                            color = extra.mutedText, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp)
-                        )
-                        SoundWave(dictation, extra.note, Modifier.weight(1f).height(40.dp))
-                    } else Text("در حال نوشتن…", fontSize = TypeSize.body, lineHeight = TypeLine.body, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
-                }
-            }
-            Box(Modifier.size(48.dp).iosPressScale(pressedScale = 0.92f, onClick = { if (listening) onDone() }), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(42.dp).background(extra.note, CircleShape), contentAlignment = Alignment.Center) {
-                    if (listening) Icon(Icons.Rounded.ArrowUpward, contentDescription = "تبدیل به متن", tint = onYellow, modifier = Modifier.size(23.dp))
-                    else androidx.compose.material3.CircularProgressIndicator(color = onYellow, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-    }
-}
-
-/** موج صدای خود گوینده: تازه‌ترین لحظه سمت چپ، کنار دکمه‌ی فلش، زاده می‌شود و نرم به راست می‌رود. */
-@Composable
-private fun SoundWave(dictation: Dictation, color: Color, modifier: Modifier) {
-    val slide = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(dictation.ticks) { slide.snapTo(0f); slide.animateTo(1f, tween(110, easing = androidx.compose.animation.core.LinearEasing)) }
-    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "در حال شنیدن" }) {
-        val bar = 3.dp.toPx()
-        val step = 6.dp.toPx()
-        val count = (size.width / step).toInt()
-        val from = dictation.levels
-        for (i in 0..count) {
-            val loud = from.getOrElse(from.size - 1 - i) { 0f }
-            val x = (i + slide.value - 1f) * step + bar / 2f
-            if (x < 0f || x > size.width) continue
-            // تازه‌ترین میله از هیچ بلند می‌شود و دورترها کم‌رنگ می‌شوند
-            val grown = if (i == 0) slide.value else 1f
-            val tall = bar + (size.height - bar) * loud * grown
-            drawLine(
-                color.copy(alpha = 1f - 0.75f * (i / count.toFloat()).coerceIn(0f, 1f)), androidx.compose.ui.geometry.Offset(x, center.y - (tall - bar) / 2f), androidx.compose.ui.geometry.Offset(x, center.y + (tall - bar) / 2f + 0.01f),
-                strokeWidth = bar, cap = androidx.compose.ui.graphics.StrokeCap.Round
-            )
-        }
-    }
-}
 
 @Composable
 private fun DockIcon(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
