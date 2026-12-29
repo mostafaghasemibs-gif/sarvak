@@ -80,9 +80,7 @@ object AppleNotesImporter {
                                         }
                                     }
                                     "jpg", "jpeg", "png", "webp" -> {
-                                        val mUuid = UUID.randomUUID().toString()
-                                        val outFile = File(MediaUtils.mediaDir(context), "apple_${mUuid}.$innerExt")
-                                        FileOutputStream(outFile).use { it.write(bytes) }
+                                        val (mUuid, outFile) = MediaUtils.saveImportedImage(context, bytes, "apple", innerExt)
                                         notes.add(
                                             ParsedAppleNote(
                                                 title = rawName,

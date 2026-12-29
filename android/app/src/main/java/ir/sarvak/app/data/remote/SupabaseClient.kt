@@ -471,7 +471,12 @@ class SupabaseClient {
         if (!file.exists()) return false
         val base = normalizeBaseUrl(rawUrl)
         val ext = if (mediaType == "audio") "m4a" else "jpg"
-        val mime = if (mediaType == "audio") "audio/mp4" else "image/jpeg"
+        // نام پرونده در باکت همان jpg می‌ماند تا نسخه‌های قبلی هم پیدایش کنند؛ نوع واقعی این‌جا گفته می‌شود
+        val mime = when {
+            mediaType == "audio" -> "audio/mp4"
+            file.extension == "webp" -> "image/webp"
+            else -> "image/jpeg"
+        }
         val objPath = "$userUid/$mediaUuid.$ext"
         val conn = (URL("$base/storage/v1/object/sarvak-media/$objPath").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"

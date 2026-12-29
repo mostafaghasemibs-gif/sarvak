@@ -10,8 +10,10 @@ import android.os.Build
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.roundToInt
 
 object MediaUtils {
 
@@ -88,52 +90,71 @@ object MediaUtils {
     /**
      * کپی و فشرده‌سازی هوشمند عکس برای حجم مناسب روی اینترنت موبایل ایران
      */
-    fun saveCompressedImage(context: Context, sourceUri: Uri, maxDim: Int = 1600): Pair<String, File>? {
-        return try {
-            val mediaUuid = UUID.randomUUID().toString()
-            val outFile = File(mediaDir(context), "img_$mediaUuid.jpg")
-
-            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(sourceUri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, boundsOpts)
-            }
-            var sampleSize = 1
-            val longest = maxOf(boundsOpts.outWidth, boundsOpts.outHeight)
-            while (longest / sampleSize > maxDim * 2) {
-                sampleSize *= 2
-            }
-
-            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val original = context.contentResolver.openInputStream(sourceUri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, decodeOpts)
-            } ?: return null
-
-            val scale = minOf(
-                1f,
-                maxDim.toFloat() / maxOf(original.width, original.height).coerceAtLeast(1)
-            )
-            val finalBitmap = if (scale < 0.99f) {
-                Bitmap.createScaledBitmap(
-                    original,
-                    (original.width * scale).toInt().coerceAtLeast(1),
-                    (original.height * scale).toInt().coerceAtLeast(1),
-                    true
-                )
-            } else {
-                original
-            }
-
-            FileOutputStream(outFile).use { fos ->
-                finalBitmap.compress(Bitmap.CompressFormat.JPEG, 82, fos)
-            }
-            if (finalBitmap !== original) original.recycle()
-            finalBitmap.recycle()
-
-            mediaUuid to outFile
-        } catch (_: Exception) {
-            null
-        }
+    /** عکسی که کاربر می‌گذارد؛ پیش از ذخیره و فرستادن سبک می‌شود. */
+    fun saveCompressedImage(context: Context, sourceUri: Uri): Pair<String, File>? {
+        val mediaUuid = UUID.randomUUID().toString()
+        val file = File(mediaDir(context), "img_$mediaUuid.webp")
+        return if (lighten(file) { context.contentResolver.openInputStream(sourceUri) }) mediaUuid to file else null
     }
+
+    /** عکس درون پرونده‌ی اپل نوتس یا گوگل کیپ. اگر باز نشد، همان اصل نگه داشته می‌شود تا چیزی گم نشود. */
+    fun saveImportedImage(context: Context, bytes: ByteArray, prefix: String, ext: String): Pair<String, File> {
+        val mediaUuid = UUID.randomUUID().toString()
+        val light = File(mediaDir(context), "${prefix}_$mediaUuid.webp")
+        if (lighten(light) { bytes.inputStream() } && light.length() < bytes.size) return mediaUuid to light
+        light.delete()
+        return mediaUuid to File(mediaDir(context), "${prefix}_$mediaUuid.$ext").apply { writeBytes(bytes) }
+    }
+
+    /**
+     * اندازه‌ی تازه‌ی عکس، هیچ‌وقت بزرگ‌تر از خودش. پهنای اسکرین‌شات دست نمی‌خورد تا مبلغ و شماره‌ی
+     * پیگیری خوانا بماند، حتی اگر بلند باشد؛ عکس دوربین تا ضلع ۱۶۰۰ کوچک می‌شود.
+     */
+    fun lightSize(width: Int, height: Int): Pair<Int, Int> {
+        val long = maxOf(width, height).coerceAtLeast(1)
+        val short = minOf(width, height).coerceAtLeast(1)
+        val scale = minOf(1f, maxOf(LONG_SIDE / long, minOf(SCREEN_WIDTH / short, TALLEST / long)))
+        return (width * scale).roundToInt().coerceAtLeast(1) to (height * scale).roundToInt().coerceAtLeast(1)
+    }
+
+    private fun lighten(target: File, open: () -> InputStream?): Boolean = try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val (w, h) = lightSize(bounds.outWidth, bounds.outHeight)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= w && bounds.outHeight / (sample * 2) >= h) sample *= 2
+        val raw = open()?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+        if (raw == null) false else {
+            // جهت عکس دوربین در پرونده‌ی تازه نوشته نمی‌شود؛ پس خود عکس راست می‌شود
+            val turn = runCatching {
+                open()?.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) }
+            }.getOrNull() ?: 1
+            val sized = if (raw.width == w && raw.height == h) raw else Bitmap.createScaledBitmap(raw, w, h, true)
+            var ready = upright(sized, turn)
+            if (ready.hasAlpha()) {
+                // جای خالی عکس‌های بی‌زمینه سفید باشد، نه سیاه
+                val paper = Bitmap.createBitmap(ready.width, ready.height, Bitmap.Config.ARGB_8888)
+                android.graphics.Canvas(paper).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(ready, 0f, 0f, null) }
+                ready = paper
+            }
+            @Suppress("DEPRECATION")
+            val webp = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+            val written = FileOutputStream(target).use { ready.compress(webp, QUALITY, it) }
+            if (!written) target.delete()
+            written
+        }
+    } catch (_: Exception) {
+        target.delete()
+        false
+    } catch (_: OutOfMemoryError) {
+        target.delete()
+        false
+    }
+
+    private const val LONG_SIDE = 1600f
+    private const val SCREEN_WIDTH = 1080f
+    private const val TALLEST = 4800f
+    private const val QUALITY = 75
 
     fun formatDuration(durationMs: Int?): String {
         val totalSec = ((durationMs ?: 0) / 1000).coerceAtLeast(0)

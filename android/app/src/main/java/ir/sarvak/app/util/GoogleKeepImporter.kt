@@ -138,9 +138,7 @@ object GoogleKeepImporter {
                                         }
                                     }
                                     "jpg", "jpeg", "png", "webp" -> {
-                                        val mUuid = UUID.randomUUID().toString()
-                                        val outFile = File(MediaUtils.mediaDir(context), "keep_${mUuid}.$innerExt")
-                                        FileOutputStream(outFile).use { it.write(bytes) }
+                                        val (mUuid, outFile) = MediaUtils.saveImportedImage(context, bytes, "keep", innerExt)
                                         notes.add(
                                             ParsedImportedNote(
                                                 title = rawName,
