@@ -1,5 +1,6 @@
 package ir.sarvak.app.ui.navigation
 
+import ir.sarvak.app.ui.components.MicAccess
 import ir.sarvak.app.util.plainError
 import ir.sarvak.app.ui.components.CloudLink
 import androidx.compose.ui.unit.Density
@@ -20,7 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.window.Popup
-import ir.sarvak.app.ui.components.UndoBar
+import ir.sarvak.app.ui.components.UndoToast
 import ir.sarvak.app.ui.components.ConfirmDeleteDialog
 import ir.sarvak.app.ui.components.NotesGlyphs
 import android.Manifest
@@ -700,6 +701,8 @@ fun SarvakMain(
             }
         }
     }
+
+    androidx.compose.runtime.SideEffect { MicAccess.ask = ::withMic }
 
     fun startVoice(forEditor: Boolean) {
         voiceTargetIsEditor = forEditor
@@ -1452,9 +1455,6 @@ fun SarvakMain(
                             onBiometricChange = {
                                 biometricEnabled = it
                                 repository.prefs.biometricEnabled = it
-                            },
-                            onExportBackup = {
-                                scope.launch { PhoneUtils.shareText(context, repository.exportJsonBackup()) }
                             }
                         )
                     }
@@ -1976,15 +1976,8 @@ fun SarvakMain(
     GlassHost()
 
     undo?.let { current ->
-        LaunchedEffect(current) {
-            delay(6000)
-            if (undo === current) undo = null
-        }
-        Popup(alignment = Alignment.BottomCenter, offset = IntOffset(0, with(LocalDensity.current) { -96.dp.roundToPx() })) {
-            UndoBar(current.first, onUndo = {
-                undo = null
-                scope.launch { current.second() }
-            })
+        androidx.compose.runtime.key(current) {
+            UndoToast(current.first, onUndo = { scope.launch { current.second() } }, onGone = { if (undo === current) undo = null })
         }
     }
 

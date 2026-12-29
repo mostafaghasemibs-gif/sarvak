@@ -141,8 +141,7 @@ fun SettingsScreen(
     onThemeChange: (ThemeMode) -> Unit,
     onSetupPin: () -> Unit,
     onRemovePin: () -> Unit,
-    onBiometricChange: (Boolean) -> Unit,
-    onExportBackup: () -> Unit
+    onBiometricChange: (Boolean) -> Unit
 ) {
     val extra = LocalSarvakColors.current
     var showCloudEditor by remember { mutableStateOf(false) }
@@ -392,15 +391,8 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(18.dp))
 
-        // کارت ۴: پشتیبان‌گیری و انتقال
+        // کارت ۴: انتقال
         IosSettingsCard {
-            IosSettingsRow(
-                icon = Icons.Rounded.Cloud,
-                badgeColor = Color(0xFF007AFF),
-                label = "پشتیبان‌گیری JSON",
-                onClick = onExportBackup
-            )
-            IosSettingsDivider()
             IosSettingsRow(
                 icon = Icons.Rounded.Contacts,
                 badgeColor = Color(0xFF32ADE6),
@@ -415,7 +407,7 @@ fun SettingsScreen(
                 onClick = onOpenAppleImport
             )
         }
-        IosSettingsFootnote("اطلاعات خود را مدیریت، جابه‌جا یا از یادداشت‌های اپل و گوگل وارد کنید.")
+        IosSettingsFootnote("مخاطبین گوشی و یادداشت‌های اپل و گوگل را وارد Kin کنید.")
 
         Spacer(Modifier.height(18.dp))
 

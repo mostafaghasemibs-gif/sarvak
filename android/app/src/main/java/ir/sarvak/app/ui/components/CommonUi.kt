@@ -613,19 +613,9 @@ fun ContactEditorSheet(
     var showNewCatDialog by remember { mutableStateOf(false) }
     var showGalleryPermDialog by remember { mutableStateOf(false) }
 
-    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
-    val saveAvatarUri: (Uri?) -> Unit = { uri ->
-        if (uri != null) {
-            coroutineScope.launch(Dispatchers.IO) {
-                val saved = MediaUtils.saveCompressedImage(context, uri)
-                if (saved != null) {
-                    withContext(Dispatchers.Main) {
-                        avatarUri = saved.second.absolutePath
-                    }
-                }
-            }
-        }
-    }
+    var cropping by remember { mutableStateOf<Uri?>(null) }
+    cropping?.let { uri -> PhotoCropper(uri, onCancel = { cropping = null }) { avatarUri = it; cropping = null } }
+    val saveAvatarUri: (Uri?) -> Unit = { uri -> if (uri != null) cropping = uri }
     val avatarPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
     ) { uri -> saveAvatarUri(uri) }
